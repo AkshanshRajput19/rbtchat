@@ -59,102 +59,122 @@ const reviewItemsFromConfig = (review) => [
   },
 ];
 
-const pricingPlans = {
-  monthly: [
-    {
-      name: "Try For Free",
-      price: 2,
-      cadence: "/ week",
-      badge: "Autopay trial",
-      description: "Free for 1 week with a refundable ₹2 Autopay setup hold.",
-      features: ["7-day free trial", "₹2 refundable setup", "Autopay onboarding"],
-    },
-    {
-      name: "Starter",
-      price: 399,
-      cadence: "/ month",
-      badge: "For lean teams",
-      description: "Core messaging and basic support tools.",
-      features: ["Messaging", "Public landing"],
-    },
-    {
-      name: "Pro",
-      price: 699,
-      cadence: "/ month",
-      badge: "Most popular",
-      featured: true,
-      description: "AI features and priority support.",
-      features: ["AI assists", "Priority support"],
-    },
-    {
-      name: "Enterprise",
-      price: ENTERPRISE_MONTHLY_PRICE,
-      cadence: "/ month",
-      badge: "Scale confidently",
-      description: "Advanced controls and rollout support.",
-      features: ["Onboarding", "Enterprise support"],
-    },
-  ],
-  yearly: [
-    {
-      name: "Try For Free",
-      price: 2,
-      cadence: "/ week",
-      badge: "Autopay trial",
-      description: "Free for 1 week with a refundable ₹2 Autopay setup hold.",
-      features: ["7-day free trial", "₹2 refundable setup", "Autopay onboarding"],
-    },
-    {
-      name: "Starter",
-      price: 4070,
-      cadence: "/ year",
-      badge: "Annual value",
-      description: "Core messaging with annual pricing.",
-      features: ["Messaging", "Public landing"],
-    },
-    {
-      name: "Pro",
-      price: 8388,
-      cadence: "/ year",
-      badge: "Best for growth",
-      featured: true,
-      description: "AI and priority support for growing teams.",
-      features: ["AI assists", "Priority support"],
-    },
-    {
-      name: "Enterprise",
-      price: ENTERPRISE_YEARLY_PRICE,
-      cadence: "/ year",
-      badge: "Enterprise rollout",
-      description: "Full enterprise features and rollout support.",
-      features: ["Onboarding", "Enterprise support"],
-    },
-  ],
-};
+const getPricingPlans = (pricingConfig) => {
+  if (pricingConfig?.plans && Array.isArray(pricingConfig.plans) && pricingConfig.plans.length > 0) {
+    return {
+      monthly: pricingConfig.plans.map((plan) => ({
+        name: plan.name || "Plan",
+        price: plan.priceMonthly || "₹0",
+        customPriceDisplay: plan.priceMonthly || null,
+        cadence: plan.cadenceMonthly || "/ month",
+        badge: plan.badge || "",
+        featured: Boolean(plan.featured),
+        description: plan.description || "",
+        features: Array.isArray(plan.features)
+          ? plan.features
+          : (plan.features || "").split("\n").map((f) => f.trim()).filter(Boolean),
+        buttonLabel: plan.buttonLabel || `Choose ${plan.name}`,
+      })),
+      yearly: pricingConfig.plans.map((plan) => ({
+        name: plan.name || "Plan",
+        price: plan.priceYearly || plan.priceMonthly || "₹0",
+        customPriceDisplay: plan.priceYearly || plan.priceMonthly || null,
+        cadence: plan.cadenceYearly || "/ year",
+        badge: plan.badge || "",
+        featured: Boolean(plan.featured),
+        description: plan.description || "",
+        features: Array.isArray(plan.features)
+          ? plan.features
+          : (plan.features || "").split("\n").map((f) => f.trim()).filter(Boolean),
+        buttonLabel: plan.buttonLabel || `Choose ${plan.name}`,
+      })),
+    };
+  }
 
-const reviewItems = [
-  {
-    name: "Aarav Mehta",
-    role: "Operations Lead",
-    company: "Client support team",
-    rating: "4.9 / 5",
-    quote: "The homepage feels credible and professional.",
-  },
-  {
-    name: "Nisha Kapoor",
-    role: "Growth Manager",
-    company: "Digital services brand",
-    rating: "5.0 / 5",
-    quote: "Cleaner flow from landing into product.",
-  },
-  {
-    name: "Rohan Singh",
-    role: "Founder",
-    company: "Startup communication stack",
-    rating: "4.8 / 5",
-    quote: "Premium look and clearer pricing.",
-  },
-];
+  const customFeatures = pricingConfig?.features
+    ? pricingConfig.features.split(",").map((f) => f.trim()).filter(Boolean)
+    : ["AI assists", "Priority support"];
+
+  const customPriceDisplay = pricingConfig?.price || null;
+  const customButtonLabel = pricingConfig?.buttonLabel || null;
+
+  return {
+    monthly: [
+      {
+        name: "Try For Free",
+        price: 2,
+        cadence: "/ week",
+        badge: "Autopay trial",
+        description: "Free for 1 week with a refundable ₹2 Autopay setup hold.",
+        features: ["7-day free trial", "₹2 refundable setup", "Autopay onboarding"],
+      },
+      {
+        name: "Starter",
+        price: 399,
+        cadence: "/ month",
+        badge: "For lean teams",
+        description: "Core messaging and basic support tools.",
+        features: ["Messaging", "Public landing"],
+      },
+      {
+        name: "Pro",
+        price: 699,
+        customPriceDisplay,
+        cadence: "/ month",
+        badge: "Most popular",
+        featured: true,
+        description: pricingConfig?.description || "AI features and priority support.",
+        features: customFeatures.length > 0 ? customFeatures : ["AI assists", "Priority support"],
+        buttonLabel: customButtonLabel,
+      },
+      {
+        name: "Enterprise",
+        price: ENTERPRISE_MONTHLY_PRICE,
+        cadence: "/ month",
+        badge: "Scale confidently",
+        description: "Advanced controls and rollout support.",
+        features: ["Onboarding", "Enterprise support"],
+      },
+    ],
+    yearly: [
+      {
+        name: "Try For Free",
+        price: 2,
+        cadence: "/ week",
+        badge: "Autopay trial",
+        description: "Free for 1 week with a refundable ₹2 Autopay setup hold.",
+        features: ["7-day free trial", "₹2 refundable setup", "Autopay onboarding"],
+      },
+      {
+        name: "Starter",
+        price: 4070,
+        cadence: "/ year",
+        badge: "Annual value",
+        description: "Core messaging with annual pricing.",
+        features: ["Messaging", "Public landing"],
+      },
+      {
+        name: "Pro",
+        price: 8388,
+        customPriceDisplay,
+        cadence: "/ year",
+        badge: "Best for growth",
+        featured: true,
+        description: pricingConfig?.description || "AI and priority support for growing teams.",
+        features: customFeatures.length > 0 ? customFeatures : ["AI assists", "Priority support"],
+        buttonLabel: customButtonLabel,
+      },
+      {
+        name: "Enterprise",
+        price: ENTERPRISE_YEARLY_PRICE,
+        cadence: "/ year",
+        badge: "Enterprise rollout",
+        description: "Full enterprise features and rollout support.",
+        features: ["Onboarding", "Enterprise support"],
+      },
+    ],
+  };
+};
 
 const formatPrice = (value) =>
   new Intl.NumberFormat("en-IN", {
@@ -173,6 +193,8 @@ function PublicLanding({ onLogin, onRegister, theme, onThemeChange }) {
   const buttonRef = useRef(null);
   const [menuPosition, setMenuPosition] = useState({ top: 0, left: 0 });
 
+  const pricingPlans = getPricingPlans(config?.pricing);
+
   const scrollToSection = (sectionId) => {
     const section = document.getElementById(sectionId);
 
@@ -189,7 +211,6 @@ function PublicLanding({ onLogin, onRegister, theme, onThemeChange }) {
   useEffect(() => {
     function handleOutsideClick(e) {
       if (!showAppearanceMenu) return;
-      // If click is inside the menu or on the button, do nothing
       if (appearanceRef.current && appearanceRef.current.contains(e.target)) return;
       if (buttonRef.current && buttonRef.current.contains(e.target)) return;
 
@@ -208,7 +229,6 @@ function PublicLanding({ onLogin, onRegister, theme, onThemeChange }) {
       );
 
       headings.forEach((h) => {
-        // Preserve any non-text children by only transforming text nodes
         const walker = document.createTreeWalker(h, NodeFilter.SHOW_TEXT, null, false);
         const textNodes = [];
         while (walker.nextNode()) textNodes.push(walker.currentNode);
@@ -222,13 +242,18 @@ function PublicLanding({ onLogin, onRegister, theme, onThemeChange }) {
         });
       });
     } catch (err) {
-      // if anything goes wrong, fail silently to avoid breaking the page
-      // console.warn(err);
+      // fail silently
     }
   }, []);
 
   return (
-    <div className="public-page">
+    <div
+      className="public-page"
+      style={{
+        "--fe-accent": config?.appearance?.accentColor || "#6366f1",
+        "--fe-bg": config?.appearance?.backgroundColor || "#0f172a",
+      }}
+    >
       <div className="public-noise" aria-hidden="true" />
       <div className="public-glow public-glow--left" aria-hidden="true" />
       <div className="public-glow public-glow--right" aria-hidden="true" />
@@ -375,12 +400,6 @@ function PublicLanding({ onLogin, onRegister, theme, onThemeChange }) {
               and a support workflow that finally keeps up with real customers.
             </p>
           </div>
-         
-          
-          
-
-
-         
         </section>
         
         <section className="public-status-strip" aria-label="Product focus">
@@ -396,7 +415,6 @@ function PublicLanding({ onLogin, onRegister, theme, onThemeChange }) {
             <span>Flow</span>
             <strong>Homepage first, authentication second, workspace always connected</strong>
           </div>
-          
         </section>
 
         <section className="public-feature-section" id="features">
@@ -470,7 +488,7 @@ function PublicLanding({ onLogin, onRegister, theme, onThemeChange }) {
                 </div>
 
                 <div className="public-plan-price">
-                  <h3>{formatPrice(plan.price)}</h3>
+                  <h3>{plan.customPriceDisplay ? plan.customPriceDisplay : formatPrice(plan.price)}</h3>
                   <p>{plan.cadence}</p>
                 </div>
 
@@ -487,7 +505,7 @@ function PublicLanding({ onLogin, onRegister, theme, onThemeChange }) {
                   className="public-plan-action"
                   onClick={() => openSubscriptionModal(plan.name)}
                 >
-                  Choose {plan.name}
+                  {plan.buttonLabel ? plan.buttonLabel : `Choose ${plan.name}`}
                 </button>
               </article>
             ))}
@@ -516,7 +534,7 @@ function PublicLanding({ onLogin, onRegister, theme, onThemeChange }) {
         <section className="public-reviews-section" id="reviews">
           <div className="public-section-copy">
             <p className="public-section-eyebrow">Reviews</p>
-            <h2>Teams respond better when the product already feels trustworthy before sign-in</h2>
+            <h2>{config.review?.headline || "Teams respond better when the product already feels trustworthy before sign-in"}</h2>
           </div>
 
           <div className="public-review-grid">
@@ -537,7 +555,7 @@ function PublicLanding({ onLogin, onRegister, theme, onThemeChange }) {
         <section className="public-faq-section" id="faq">
           <div className="public-section-copy">
             <p className="public-section-eyebrow">FAQ</p>
-            <h2>Short answers for the public experience</h2>
+            <h2>{config.faq?.headline || "Short answers for the public experience"}</h2>
           </div>
 
           <div className="public-faq-grid">

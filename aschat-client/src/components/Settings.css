@@ -294,6 +294,11 @@
   outline: none;
 }
 
+.settings-select option {
+  background: var(--app-surface, #171a24);
+  color: var(--app-text, #f8fafc);
+}
+
 .settings-select-wrap::after {
   content: "";
   position: absolute;
@@ -694,4 +699,9 @@
   background:
     radial-gradient(circle at top right, rgba(99, 102, 241, 0.08), transparent 28%),
     var(--app-surface);
+}
+
+:root[data-theme="light"] .settings-select option {
+  background: #ffffff;
+  color: #142133;
 }
