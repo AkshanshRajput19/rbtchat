@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
 import { isSettingsLikePage } from "./settingsSections";
+import { useRole } from "../context/RoleContext";
 import "./DashboardLayout.css";
+
+// ─── SVG Icons ────────────────────────────────────────────────────────────────
 
 function DashboardIcon() {
   return (
@@ -9,6 +12,15 @@ function DashboardIcon() {
       <rect x="14" y="3" width="7" height="7" rx="2" />
       <rect x="3" y="14" width="7" height="7" rx="2" />
       <rect x="14" y="14" width="7" height="7" rx="2" />
+    </svg>
+  );
+}
+
+function HomeDashboardIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M3 9.5L12 3l9 6.5V20a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9.5Z" />
+      <path d="M9 21V12h6v9" />
     </svg>
   );
 }
@@ -120,6 +132,17 @@ function UsersIcon() {
   );
 }
 
+function AiIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M12 3l1.5 3.5L17 8l-3.5 1.5L12 13l-1.5-3.5L7 8l3.5-1.5L12 3z" />
+      <path d="M5 15l1 2 2 1-2 1-1 2-1-2-2-1 2-1 1-2z" />
+      <path d="M19 15l.8 1.8L22 18l-2.2 1.2L19 21l-.8-1.8L16 18l2.2-1.2L19 15z" />
+    </svg>
+  );
+}
+
+// ─── Subscription sub-pages ────────────────────────────────────────────────────
 const subscriptionPages = [
   "subscription",
   "allSubscriptions",
@@ -131,7 +154,12 @@ const subscriptionPages = [
   "customDomain",
 ];
 
+// ─── Sidebar ──────────────────────────────────────────────────────────────────
+
 function Sidebar({ activePage, isOpen, onNavigate, onClose }) {
+  const { isAdmin, isManager, userRole } = useRole();
+  const canSeeAdminNav = isAdmin || isManager;
+
   const navigate = (page) => {
     onNavigate(page);
   };
@@ -154,6 +182,14 @@ function Sidebar({ activePage, isOpen, onNavigate, onClose }) {
     navigate("subscription");
   };
 
+  // Role label shown under brand
+  const roleLabel = {
+    admin: "Administrator",
+    manager: "Manager",
+    user: "Member",
+    viewer: "Viewer",
+  }[userRole] ?? "Member";
+
   return (
     <>
       <button
@@ -167,83 +203,130 @@ function Sidebar({ activePage, isOpen, onNavigate, onClose }) {
           <div className="dashboard-brand-mark">RC</div>
           <div>
             <strong>RBTChat</strong>
-            <span>Connect instantly</span>
+            <span>{roleLabel}</span>
           </div>
         </div>
 
         <nav className="dashboard-navigation" aria-label="Main navigation">
-          <p className="navigation-label">FEATURES</p>
 
-          <button
-            className={activePage === "dashboard" ? "active" : ""}
-            onClick={() => navigate("dashboard")}
-          >
-            <DashboardIcon />
-            <span>Dashboard</span>
-          </button>
+          {/* ── Admin-only section ────────────────────────── */}
+          {canSeeAdminNav && (
+            <>
+              <p className="navigation-label">ADMIN</p>
 
-          <div className="sidebar-section">
-            <button
-              className={activePage === "subscription" ? "active" : ""}
-              onClick={handleSubscriptionToggle}
-            >
-              <SubscriptionIcon />
-              <span>Subscription Management</span>
-            </button>
-            {showSubscriptionMenu && (
-              <div className="sidebar-submenu">
+              <button
+                className={activePage === "dashboard" ? "active" : ""}
+                onClick={() => navigate("dashboard")}
+              >
+                <DashboardIcon />
+                <span>Admin Dashboard</span>
+              </button>
+
+              <div className="sidebar-section">
                 <button
-                  className={activePage === "allSubscriptions" ? "active" : ""}
-                  onClick={() => navigate("allSubscriptions")}
+                  className={activePage === "subscription" ? "active" : ""}
+                  onClick={handleSubscriptionToggle}
                 >
-                  <AllSubscriptionsIcon />
-                  <span>All Subscriptions</span>
+                  <SubscriptionIcon />
+                  <span>Subscription Management</span>
                 </button>
-                <button
-                  className={activePage === "pendingRequests" ? "active" : ""}
-                  onClick={() => navigate("pendingRequests")}
-                >
-                  <PendingRequestsIcon />
-                  <span>Pending Requests</span>
-                </button>
-                <button
-                  className={activePage === "plans" ? "active" : ""}
-                  onClick={() => navigate("plans")}
-                >
-                  <PlansIcon />
-                  <span>Plans / Packages</span>
-                </button>
-                <button
-                  className={activePage === "addPlan" ? "active" : ""}
-                  onClick={() => navigate("addPlan")}
-                >
-                  <AddPlanIcon />
-                  <span>Add Plan</span>
-                </button>
-                <button
-                  className={activePage === "pwaSettings" ? "active" : ""}
-                  onClick={() => navigate("pwaSettings")}
-                >
-                  <PwaIcon />
-                  <span>PWA Settings</span>
-                </button>
-                <button
-                  className={activePage === "paymentHistory" ? "active" : ""}
-                  onClick={() => navigate("paymentHistory")}
-                >
-                  <PaymentHistoryIcon />
-                  <span>Payment History</span>
-                </button>
-                <button
-                  className={activePage === "customDomain" ? "active" : ""}
-                  onClick={() => navigate("customDomain")}
-                >
-                  <CustomDomainIcon />
-                  <span>Custom Domain</span>
-                </button>
+                {showSubscriptionMenu && (
+                  <div className="sidebar-submenu">
+                    <button
+                      className={activePage === "allSubscriptions" ? "active" : ""}
+                      onClick={() => navigate("allSubscriptions")}
+                    >
+                      <AllSubscriptionsIcon />
+                      <span>All Subscriptions</span>
+                    </button>
+                    <button
+                      className={activePage === "pendingRequests" ? "active" : ""}
+                      onClick={() => navigate("pendingRequests")}
+                    >
+                      <PendingRequestsIcon />
+                      <span>Pending Requests</span>
+                    </button>
+                    <button
+                      className={activePage === "plans" ? "active" : ""}
+                      onClick={() => navigate("plans")}
+                    >
+                      <PlansIcon />
+                      <span>Plans / Packages</span>
+                    </button>
+                    <button
+                      className={activePage === "addPlan" ? "active" : ""}
+                      onClick={() => navigate("addPlan")}
+                    >
+                      <AddPlanIcon />
+                      <span>Add Plan</span>
+                    </button>
+                    <button
+                      className={activePage === "pwaSettings" ? "active" : ""}
+                      onClick={() => navigate("pwaSettings")}
+                    >
+                      <PwaIcon />
+                      <span>PWA Settings</span>
+                    </button>
+                    <button
+                      className={activePage === "paymentHistory" ? "active" : ""}
+                      onClick={() => navigate("paymentHistory")}
+                    >
+                      <PaymentHistoryIcon />
+                      <span>Payment History</span>
+                    </button>
+                    <button
+                      className={activePage === "customDomain" ? "active" : ""}
+                      onClick={() => navigate("customDomain")}
+                    >
+                      <CustomDomainIcon />
+                      <span>Custom Domain</span>
+                    </button>
+                  </div>
+                )}
               </div>
-            )}
-          </div>
+
+              <button
+                className={activePage === "users" ? "active" : ""}
+                onClick={() => navigate("users")}
+              >
+                <UsersIcon />
+                <span>Users</span>
+              </button>
+
+              <button
+                className={activePage === "tools" ? "active" : ""}
+                onClick={() => navigate("tools")}
+              >
+                <ToolsIcon />
+                <span>Tools</span>
+              </button>
+
+              <button
+                className={activePage === "frontend" ? "active" : ""}
+                onClick={() => navigate("frontend")}
+              >
+                <FrontEndIcon />
+                <span>FrontEnd</span>
+              </button>
+            </>
+          )}
+
+          {/* ── User home (for regular users only) ────────── */}
+          {!canSeeAdminNav && (
+            <>
+              <p className="navigation-label">HOME</p>
+              <button
+                className={activePage === "dashboard" ? "active" : ""}
+                onClick={() => navigate("dashboard")}
+              >
+                <HomeDashboardIcon />
+                <span>My Dashboard</span>
+              </button>
+            </>
+          )}
+
+          {/* ── Features — visible to all ──────────────────── */}
+          <p className="navigation-label">FEATURES</p>
 
           <button
             className={activePage === "chats" ? "active" : ""}
@@ -254,55 +337,24 @@ function Sidebar({ activePage, isOpen, onNavigate, onClose }) {
           </button>
 
           <button
-            className={activePage === "users" ? "active" : ""}
-            onClick={() => navigate("users")}
+            className={activePage === "ai" ? "active" : ""}
+            onClick={() => navigate("ai")}
           >
-            <UsersIcon />
-            <span>Users</span>
+            <AiIcon />
+            <span>AI</span>
           </button>
 
-          <button
-          className={activePage === "ai" ? "active" : ""}
-          onClick={() => navigate("ai")}
-          >
-          <svg
-          viewBox="0 0 24 24"
-         fill="none"
-         stroke="currentColor"
-         strokeWidth="1.8"
-         strokeLinecap="round"
-         strokeLinejoin="round"
-          >
-        <path d="M12 3l1.5 3.5L17 8l-3.5 1.5L12 13l-1.5-3.5L7 8l3.5-1.5L12 3z" />
-        <path d="M5 15l1 2 2 1-2 1-1 2-1-2-2-1 2-1 1-2z" />
-        <path d="M19 15l.8 1.8L22 18l-2.2 1.2L19 21l-.8-1.8L16 18l2.2-1.2L19 15z" />
-        </svg>
-        <span>AI</span>
-        </button>
+          {/* ── Account — visible to all ───────────────────── */}
+          <p className="navigation-label">ACCOUNT</p>
 
           <button
-  className={isSettingsPage ? "active" : ""}
-  onClick={() => navigate("settings")}
->
-  <SettingIcon />
-  <span>Settings</span>
-</button>
-          <button
-            className={activePage === "tools" ? "active" : ""}
-            onClick={() => navigate("tools")}
+            className={isSettingsPage ? "active" : ""}
+            onClick={() => navigate("settings")}
           >
-            <ToolsIcon />
-            <span>Tools</span>
+            <SettingIcon />
+            <span>Settings</span>
           </button>
-          <button
-            className={activePage === "frontend" ? "active" : ""}
-            onClick={() => navigate("frontend")}
-          >
-            <FrontEndIcon />
-            <span>FrontEnd</span>
-          </button>
-       </nav>
-        
+        </nav>
       </aside>
     </>
   );

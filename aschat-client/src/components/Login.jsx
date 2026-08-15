@@ -2,8 +2,8 @@ import { useState } from "react";
 import api from "../api";
 import AuthLayout from "./AuthLayout";
 
-function Login({ setShowLogin, onAuth, onReturnHome }) {
-  const [email, setEmail] = useState("");
+function Login({ setShowLogin, onAuth, onReturnHome, initialEmail = "" }) {
+  const [email, setEmail] = useState(initialEmail);
   const [password, setPassword] = useState("");
   const [otp, setOtp] = useState("");
   const [requiresOtp, setRequiresOtp] = useState(false);

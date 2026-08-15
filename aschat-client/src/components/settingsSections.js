@@ -20,7 +20,8 @@ const SETTINGS_PAGE_SECTION = Object.entries(SETTINGS_SECTION_PAGE).reduce(
 );
 
 const PAGE_TITLES = {
-  dashboard: "Dashboard",
+  dashboard: "Admin Dashboard",
+  "user-dashboard": "My Dashboard",
   users: "Users",
   chats: "Chats",
   ai: "AI",

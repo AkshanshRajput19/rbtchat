@@ -1,15 +1,20 @@
 import Settings from "./components/Settings";
-import AI from "./components/AI";import FrontEnd from "./components/FrontEnd";import { useEffect, useState } from "react";
+import AI from "./components/AI";
+import FrontEnd from "./components/FrontEnd";
+import { useEffect, useState } from "react";
 import Login from "./components/Login";
 import Register from "./components/Register";
 import PublicLanding from "./components/PublicLanding";
 import Chat from "./components/Chat";
-import Dashboard from "./components/Dashboard";
+import AdminDashboard from "./components/Dashboard";
+import UserDashboard from "./components/UserDashboard";
 import Header from "./components/Header";
 import Sidebar from "./components/Sidebar";
 import SubscriptionManagement from "./components/SubscriptionManagement";
 import Tools from "./components/Tools";
 import Users from "./components/Users";
+import RoleGuard from "./components/RoleGuard";
+import { RoleProvider } from "./context/RoleContext";
 import { UNAUTHORIZED_EVENT } from "./api";
 import { getSettingsSection, isSettingsLikePage } from "./components/settingsSections";
 import { connectSocket, disconnectSocket } from "./socket";
@@ -27,18 +32,30 @@ const SUBSCRIPTION_PAGES = new Set([
   "customDomain",
 ]);
 
+// Roles that can access the admin dashboard
+const ADMIN_ROLES = new Set(["admin", "manager"]);
+
 const getInitialTheme = () => {
   if (typeof window === "undefined") {
     return "dark";
   }
-
   const savedTheme = window.localStorage.getItem(THEME_STORAGE_KEY);
   return savedTheme === "light" || savedTheme === "dark" ? savedTheme : "dark";
 };
 
+/**
+ * Returns the correct default landing page after login based on role.
+ * Admins and managers land on the Business Dashboard.
+ * Regular users and viewers land directly on Chats — the core feature.
+ */
+function getDefaultPage(role) {
+  return ADMIN_ROLES.has(role) ? "dashboard" : "chats";
+}
+
 function App() {
   const [publicView, setPublicView] = useState("landing");
-  const [activePage, setActivePage] = useState("dashboard");
+  const [loginEmail, setLoginEmail] = useState("");
+  const [activePage, setActivePage] = useState("chats");
   const [isSidebarOpen, setIsSidebarOpen] = useState(
     () => window.innerWidth > 900
   );
@@ -51,7 +68,7 @@ function App() {
     }
   });
   const [socket, setSocket] = useState(null);
-  const [lastNonSettingsPage, setLastNonSettingsPage] = useState("dashboard");
+  const [lastNonSettingsPage, setLastNonSettingsPage] = useState("chats");
 
   const settingsSection = getSettingsSection(activePage);
   const isSubscriptionPage = SUBSCRIPTION_PAGES.has(activePage);
@@ -60,7 +77,7 @@ function App() {
     localStorage.removeItem("rbtchatSession");
     setSession(null);
     setPublicView("landing");
-    setActivePage("dashboard");
+    setActivePage("chats");
     setIsSidebarOpen(window.innerWidth > 900);
   };
 
@@ -119,6 +136,9 @@ function App() {
 
     localStorage.setItem("rbtchatSession", JSON.stringify(nextSession));
     setSession(nextSession);
+
+    // Navigate to the role-appropriate default page on login
+    setActivePage(getDefaultPage(authData.user?.role));
   };
 
   const handleLogout = () => {
@@ -146,80 +166,119 @@ function App() {
     });
   };
 
+  // ── Authenticated shell ────────────────────────────────────────────────────
   if (session) {
+    const userRole = session.user?.role || "user";
+    const isAdminRole = ADMIN_ROLES.has(userRole);
+
     return (
-      <div className="dashboard-shell">
-        <Sidebar
-          activePage={activePage}
-          isOpen={isSidebarOpen}
-          onNavigate={setActivePage}
-          onLogout={handleLogout}
-          onClose={() => setIsSidebarOpen(false)}
-        />
+      <RoleProvider currentUser={session.user}>
+        <div className="dashboard-shell">
+          <Sidebar
+            activePage={activePage}
+            isOpen={isSidebarOpen}
+            onNavigate={setActivePage}
+            onLogout={handleLogout}
+            onClose={() => setIsSidebarOpen(false)}
+          />
 
-        <div className="dashboard-main">
-          <Header
-  currentUser={session.user}
-  page={activePage}
-  isSidebarOpen={isSidebarOpen}
-          onMenuClick={() => setIsSidebarOpen((isOpen) => !isOpen)}
-  theme={theme}
-  onThemeChange={setTheme}
-  onNavigate={setActivePage}
-  onLogout={handleLogout}
-/>
+          <div className="dashboard-main">
+            <Header
+              currentUser={session.user}
+              page={activePage}
+              isSidebarOpen={isSidebarOpen}
+              onMenuClick={() => setIsSidebarOpen((isOpen) => !isOpen)}
+              theme={theme}
+              onThemeChange={setTheme}
+              onNavigate={setActivePage}
+              onLogout={handleLogout}
+            />
 
-         <div className="dashboard-content">
-  {activePage === "dashboard" ? (
-    <Dashboard
-      currentUser={session.user}
-      onOpenChats={() => setActivePage("chats")}
-    />
-  ) : activePage === "users" ? (
-    <Users currentUser={session.user} />
-  ) : activePage === "ai" ? (
-    <AI currentUser={session.user} />
-  ) : activePage === "tools" ? (
-    <Tools />
-  ) : activePage === "frontend" ? (
-    <FrontEnd />
-  ) : isSubscriptionPage ? (
-    <SubscriptionManagement
-      currentUser={session.user}
-      activePage={activePage}
-      onNavigate={setActivePage}
-    />
-  ) : settingsSection ? (
-    <Settings
-      currentUser={session.user}
-      section={settingsSection}
-      returnPage={lastNonSettingsPage}
-      theme={theme}
-      onThemeChange={setTheme}
-      onNavigate={setActivePage}
-      onLogout={handleLogout}
-      onProfileSave={handleProfileUpdate}
-    />
-  ) : (
-    <Chat
-      currentUser={session.user}
-      socket={socket}
-    />
-  )}
-</div>
+            <div className="dashboard-content">
+              {activePage === "dashboard" ? (
+                // Admin/manager → Business dashboard; regular user → personal dashboard
+                isAdminRole ? (
+                  <AdminDashboard
+                    currentUser={session.user}
+                    onOpenChats={() => setActivePage("chats")}
+                  />
+                ) : (
+                  <UserDashboard
+                    currentUser={session.user}
+                    onOpenChats={() => setActivePage("chats")}
+                    onNavigate={setActivePage}
+                  />
+                )
+              ) : activePage === "users" ? (
+                // Only admins/managers can view the user list
+                <RoleGuard minRole="manager">
+                  <Users currentUser={session.user} />
+                </RoleGuard>
+              ) : activePage === "ai" ? (
+                <AI currentUser={session.user} />
+              ) : activePage === "tools" ? (
+                // Admin/manager only
+                <RoleGuard minRole="manager">
+                  <Tools />
+                </RoleGuard>
+              ) : activePage === "frontend" ? (
+                // Admin only
+                <RoleGuard minRole="admin">
+                  <FrontEnd />
+                </RoleGuard>
+              ) : isSubscriptionPage ? (
+                // Admin/manager only
+                <RoleGuard minRole="manager">
+                  <SubscriptionManagement
+                    currentUser={session.user}
+                    activePage={activePage}
+                    onNavigate={setActivePage}
+                  />
+                </RoleGuard>
+              ) : settingsSection ? (
+                <Settings
+                  currentUser={session.user}
+                  section={settingsSection}
+                  returnPage={lastNonSettingsPage}
+                  theme={theme}
+                  onThemeChange={setTheme}
+                  onNavigate={setActivePage}
+                  onLogout={handleLogout}
+                  onProfileSave={handleProfileUpdate}
+                />
+              ) : (
+                <Chat
+                  currentUser={session.user}
+                  socket={socket}
+                />
+              )}
+            </div>
+          </div>
         </div>
-      </div>
+      </RoleProvider>
     );
   }
 
-  const setShowLogin = (shouldShowLogin) => {
-    setPublicView(shouldShowLogin ? "login" : "register");
+  // ── Public (unauthenticated) shell ─────────────────────────────────────────
+  const openLogin = (email = "") => {
+    setLoginEmail(email);
+    setPublicView("login");
+  };
+
+  const setShowLogin = (shouldShowLogin, email) => {
+    if (shouldShowLogin) {
+      openLogin(email);
+      return;
+    }
+
+    setLoginEmail("");
+    setPublicView("register");
   };
 
   if (publicView === "landing") {
     return (
       <PublicLanding
-        onLogin={() => setPublicView("login")}
+        onLogin={() => openLogin()}
         onRegister={() => setPublicView("register")}
         theme={theme}
         onThemeChange={setTheme}
@@ -232,11 +291,11 @@ function App() {
       setShowLogin={setShowLogin}
       onAuth={handleAuth}
       onReturnHome={() => setPublicView("landing")}
+      initialEmail={loginEmail}
     />
   ) : (
     <Register
       setShowLogin={setShowLogin}
-      onAuth={handleAuth}
       onReturnHome={() => setPublicView("landing")}
     />
   );

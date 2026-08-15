@@ -12,7 +12,7 @@ function Users({ currentUser }) {
     try {
       setIsLoading(true);
       setError("");
-      const response = await api.get("/users");
+      const response = await api.get("/users/admin");
       setUsers(response.data.users || []);
     } catch (error) {
       if (error.response?.status === 401) {

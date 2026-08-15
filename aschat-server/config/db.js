@@ -5,7 +5,7 @@ const connectDB = async () => {
         process.env.MONGODB_URI ||
         process.env.MONGO_URI ||
         "mongodb://127.0.0.1:27017/RBTChat";
-
+    console.log(mongoUri);
     try {
         await mongoose.connect(mongoUri, {
             serverSelectionTimeoutMS: 5000,

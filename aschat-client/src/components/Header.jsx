@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { getPageTitle, getSettingsPageForSection } from "./settingsSections";
+import { useRole } from "../context/RoleContext";
 import "./DashboardLayout.css";
 
 function MenuIcon() {
@@ -112,6 +113,18 @@ function PaletteIcon() {
   );
 }
 
+function DashboardAdminIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="3" y="3" width="7" height="7" rx="1.5" />
+      <rect x="14" y="3" width="7" height="7" rx="1.5" />
+      <rect x="3" y="14" width="7" height="7" rx="1.5" />
+      <rect x="14" y="14" width="7" height="7" rx="1.5" />
+    </svg>
+  );
+}
+
+
 function ChevronIcon({ open }) {
   return (
     <svg
@@ -134,6 +147,8 @@ function Header({
   onNavigate,
   onLogout,
 }) {
+  const { isAdmin, isManager, userRole } = useRole();
+  const canSeeAdminNav = isAdmin || isManager;
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isAppearanceOpen, setIsAppearanceOpen] = useState(false);
   const menuRef = useRef(null);
@@ -216,7 +231,13 @@ function Header({
       <div className="dashboard-user">
         <div className="dashboard-user-copy">
           <strong>{currentUser.name}</strong>
-          <span>Online</span>
+          <span className="header-online-row">
+            <span className="header-online-dot" />
+            Online
+            <span className={`header-role-badge header-role-${userRole}`}>
+              {userRole.charAt(0).toUpperCase() + userRole.slice(1)}
+            </span>
+          </span>
         </div>
 
         <div className="dashboard-user-menu" ref={menuRef}>
@@ -238,6 +259,17 @@ function Header({
             </div>
 
             <hr />
+
+            {canSeeAdminNav && (
+              <button
+                type="button"
+                className="dashboard-theme-option dashboard-admin-shortcut"
+                onClick={() => navigateTo("dashboard")}
+              >
+                <DashboardAdminIcon />
+                <span>Admin Panel</span>
+              </button>
+            )}
 
             <button
               type="button"

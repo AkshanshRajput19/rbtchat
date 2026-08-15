@@ -2,16 +2,22 @@ import { useState } from "react";
 import api from "../api";
 import AuthLayout from "./AuthLayout";
 
-function Register({ setShowLogin, onAuth, onReturnHome }) {
-  const [name, setName] = useState("");
+function Register({ setShowLogin, onReturnHome }) {
   const [email, setEmail] = useState("");
+  const [name, setName] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [contactNumber, setContactNumber] = useState("");
   const [isLoading, setIsLoading] = useState(false);
 
   const handleRegister = async () => {
     if (!name.trim() || !email.trim() || !password || !confirmPassword) {
-      alert("Please fill all fields");
+      alert("Please fill all required fields");
+      return;
+    }
+
+    if (name.trim().length < 4) {
+      alert("Name must be at least 4 characters");
       return;
     }
 
@@ -27,14 +33,13 @@ function Register({ setShowLogin, onAuth, onReturnHome }) {
 
     try {
       setIsLoading(true);
-      const response = await api.post("/register", {
-        name,
-        email,
-        password,
-      });
+      const payload = { name: name.trim(), email: email.trim(), password };
+      if (contactNumber.trim()) payload.phoneNumber = contactNumber.trim();
 
-      alert(response.data.message);
-      onAuth(response.data);
+      const response = await api.post("/register", payload);
+
+      alert(`${response.data.message} Please log in with your email and password.`);
+      setShowLogin(true, email.trim());
     } catch (error) {
       alert(
         error.response?.data?.message ||
@@ -61,7 +66,7 @@ function Register({ setShowLogin, onAuth, onReturnHome }) {
       highlights={["Fast account setup", "Stories and live chat", "Ready for teams and AI"]}
       cardEyebrow="New account"
       cardTitle="Create your account"
-      cardDescription="A few details and your workspace is ready to come online."
+      cardDescription="Use your email and password to create your account."
     >
       <form className="auth-form" onSubmit={handleSubmit}>
         <label className="auth-field">
@@ -69,7 +74,7 @@ function Register({ setShowLogin, onAuth, onReturnHome }) {
           <input
             className="auth-input"
             type="text"
-            placeholder="Enter your full name"
+            placeholder="Your full name"
             value={name}
             autoComplete="name"
             onChange={(event) => setName(event.target.value)}
@@ -109,6 +114,18 @@ function Register({ setShowLogin, onAuth, onReturnHome }) {
             value={confirmPassword}
             autoComplete="new-password"
             onChange={(event) => setConfirmPassword(event.target.value)}
+          />
+        </label>
+
+        <label className="auth-field">
+          <span>Contact number (optional)</span>
+          <input
+            className="auth-input"
+            type="tel"
+            placeholder="e.g. +1 555 555 5555"
+            value={contactNumber}
+            autoComplete="tel"
+            onChange={(event) => setContactNumber(event.target.value)}
           />
         </label>
 

@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const Analytics = require('../models/Analytics');
+const { authMiddleware, requireRole } = require('../middleware/authMiddleware');
 
 // ===================== START SESSION =====================
 router.post('/session', async (req, res) => {
@@ -101,7 +102,7 @@ router.post('/session/end', async (req, res) => {
 });
 
 // ===================== GET DASHBOARD DATA =====================
-router.get('/dashboard/:tenantId', async (req, res) => {
+router.get('/dashboard/:tenantId', authMiddleware, requireRole('manager'), async (req, res) => {
   try {
     const { tenantId } = req.params;
     const { timeframe = 'week' } = req.query;
@@ -178,7 +179,7 @@ router.get('/dashboard/:tenantId', async (req, res) => {
 });
 
 // ===================== SALES FORECAST =====================
-router.get('/forecast/:tenantId', async (req, res) => {
+router.get('/forecast/:tenantId', authMiddleware, requireRole('manager'), async (req, res) => {
   try {
     const { tenantId } = req.params;
 
@@ -219,7 +220,7 @@ router.get('/forecast/:tenantId', async (req, res) => {
 });
 
 // ===================== CUSTOMER BEHAVIOR =====================
-router.get('/behavior/:tenantId', async (req, res) => {
+router.get('/behavior/:tenantId', authMiddleware, requireRole('manager'), async (req, res) => {
   try {
     const { tenantId } = req.params;
 

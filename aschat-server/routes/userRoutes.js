@@ -53,17 +53,10 @@ const createToken = (userId, role, tenantId) => {
 
 router.post("/register", async (req, res) => {
     try {
-        const name = String(req.body.name || "").trim();
+        const requestedName = String(req.body.name || "").trim();
         const email = String(req.body.email || "").trim().toLowerCase();
         const password = String(req.body.password || "");
         const phoneNumber = String(req.body.phoneNumber || "").trim();
-
-        if (name.length < 2 || name.length > 50) {
-            return res.status(400).json({
-                success: false,
-                message: "Name must be between 2 and 50 characters."
-            });
-        }
 
         if (!emailPattern.test(email)) {
             return res.status(400).json({
@@ -76,6 +69,16 @@ router.post("/register", async (req, res) => {
             return res.status(400).json({
                 success: false,
                 message: "Password must be at least 6 characters."
+            });
+        }
+
+        const generatedName = `User ${email.split("@")[0]}`.slice(0, 50);
+        const name = requestedName || generatedName;
+
+        if (name.length < 4 || name.length > 50) {
+            return res.status(400).json({
+                success: false,
+                message: "Name must be between 4 and 50 characters."
             });
         }
 
@@ -110,7 +113,6 @@ router.post("/register", async (req, res) => {
         return res.status(201).json({
             success: true,
             message: "Account created successfully.",
-            token: createToken(user._id.toString(), user.role, user.tenantId),
             user: {
                 id: user._id,
                 name: user.name,
@@ -288,6 +290,7 @@ router.post("/2fa/enable", authMiddleware, async (req, res) => {
     }
 });
 
+// GET /users — all authenticated users can fetch the contacts list (used by Chat)
 router.get("/users", authMiddleware, async (req, res) => {
     try {
         const tenantId = String(req.tenantId || "").trim() || "default";
@@ -316,6 +319,42 @@ router.get("/users", authMiddleware, async (req, res) => {
         });
     } catch (error) {
         console.error("List users error:", error);
+        res.status(500).json({
+            success: false,
+            message: "Unable to load users right now."
+        });
+    }
+});
+
+// GET /users/admin — manager+ only, used by the Admin Users management page
+// Returns full user list with role details for administration purposes
+router.get("/users/admin", authMiddleware, requireRole("manager"), async (req, res) => {
+    try {
+        const tenantId = String(req.tenantId || "").trim() || "default";
+
+        let users = await User.find({
+            $or: [
+                { tenantId },
+                { tenantId: "default" },
+                { tenantId: { $exists: false } },
+                { tenantId: null }
+            ]
+        })
+            .select("name email role tenantId createdAt")
+            .sort({ name: 1 });
+
+        if (!users.length) {
+            users = await User.find({})
+                .select("name email role tenantId createdAt")
+                .sort({ name: 1 });
+        }
+
+        res.json({
+            success: true,
+            users
+        });
+    } catch (error) {
+        console.error("Admin list users error:", error);
         res.status(500).json({
             success: false,
             message: "Unable to load users right now."

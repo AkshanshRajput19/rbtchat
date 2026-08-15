@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import PaymentButton from "./PaymentButton";
+import RoleGuard from "./RoleGuard";
 import api from "../api";
 
-function Dashboard({ currentUser, onOpenChats }) {
+function AdminDashboard({ currentUser, onOpenChats }) {
   const [stats, setStats] = useState({
     totalUsers: 0,
     activeChats: 0,
@@ -175,6 +176,7 @@ function Dashboard({ currentUser, onOpenChats }) {
   }
 
   return (
+    <RoleGuard minRole="manager">
     <div className="dashboard-home">
       <div className="dashboard-toolbar">
         <h1>Business Dashboard</h1>
@@ -579,7 +581,8 @@ function Dashboard({ currentUser, onOpenChats }) {
         </div>
       </div>
     </div>
+    </RoleGuard>
   );
 }
 
-export default Dashboard;
+export default AdminDashboard;
