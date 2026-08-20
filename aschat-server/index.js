@@ -56,6 +56,9 @@ app.get("/api/test", (req, res) => {
   res.json({ success: true, message: "Backend Connected Successfully" });
 });
 
+// Serve PWA packages for download
+app.use('/pwa-packages', express.static(path.join(__dirname, '..', 'aschat-client', 'pwa-packages')));
+
 const io = new Server(httpServer, { cors: { origin: CLIENT_URL } });
 app.set("io", io);
 const onlineUsers = new Map();

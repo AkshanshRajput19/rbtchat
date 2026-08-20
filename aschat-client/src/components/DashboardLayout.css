@@ -270,6 +270,13 @@
   font-weight: 800;
 }
 
+.dashboard-user-avatar img{
+  width:100%;
+  height:100%;
+  object-fit:cover;
+  border-radius:50%;
+}
+
 .dashboard-user-menu {
   position: relative;
 }
@@ -1940,7 +1947,7 @@
 }
 
 /* ---------------------------------------------------------------------------
-   ROLE GUARD — Access Denied Page
+   ROLE GUARD ï¿½ Access Denied Page
 --------------------------------------------------------------------------- */
 .role-guard-denied {
   display: flex;
@@ -1969,7 +1976,7 @@
 .role-guard-denied p  { font-size: 0.95rem; max-width: 400px; line-height: 1.6; margin: 0; }
 
 /* ---------------------------------------------------------------------------
-   HEADER — Role Badge & Online Row
+   HEADER ï¿½ Role Badge & Online Row
 --------------------------------------------------------------------------- */
 .header-online-row { display: flex; align-items: center; gap: 6px; font-size: 0.78rem; color: #64748b; }
 .header-online-dot {
@@ -2000,7 +2007,7 @@
 .dashboard-admin-shortcut svg { color: #a78bfa; }
 
 /* ---------------------------------------------------------------------------
-   SIDEBAR — Navigation Section Labels
+   SIDEBAR ï¿½ Navigation Section Labels
 --------------------------------------------------------------------------- */
 .navigation-label {
   font-size: 0.65rem;
@@ -2203,7 +2210,7 @@
 }
 
 /* ---------------------------------------------------------------------------
-   THEME-AWARE OVERRIDES — UserDashboard, RoleGuard, Header badges
+   THEME-AWARE OVERRIDES ï¿½ UserDashboard, RoleGuard, Header badges
    Replaces the hardcoded dark values added earlier with CSS variables.
 --------------------------------------------------------------------------- */
 
@@ -2334,7 +2341,7 @@
 :root[data-theme="light"] .user-dashboard-view-all { color: #4f46e5; }
 :root[data-theme="light"] .user-dashboard-view-all:hover { background: rgba(79,70,229,0.08); }
 
-/* Header role badge — light mode */
+/* Header role badge ï¿½ light mode */
 :root[data-theme="light"] .header-online-row { color: var(--app-text-muted); }
 :root[data-theme="light"] .header-online-dot { background: #16a34a; }
 :root[data-theme="light"] .header-role-admin   { background: rgba(139,92,246,0.1); color: #6d28d9; border-color: rgba(139,92,246,0.25); }
@@ -2342,13 +2349,13 @@
 :root[data-theme="light"] .header-role-user    { background: rgba(15,118,110,0.1); color: #0f766e; border-color: rgba(15,118,110,0.2); }
 :root[data-theme="light"] .header-role-viewer  { background: rgba(71,85,105,0.1);  color: #475569; border-color: rgba(71,85,105,0.2); }
 
-/* RoleGuard — light mode */
+/* RoleGuard ï¿½ light mode */
 :root[data-theme="light"] .role-guard-icon { background: rgba(220,38,38,0.08); color: #dc2626; }
 
-/* Navigation labels — light mode */
+/* Navigation labels ï¿½ light mode */
 :root[data-theme="light"] .navigation-label { color: #94a3b8; }
 
-/* Dashboard loading spinner — light mode */
+/* Dashboard loading spinner ï¿½ light mode */
 :root[data-theme="light"] .dashboard-loading { color: var(--app-text-muted); }
 :root[data-theme="light"] .dashboard-loading-spinner {
   border-color: rgba(79,70,229,0.15);
@@ -2382,7 +2389,7 @@
   color: #94a3b8 !important;
 }
 
-/* Light mode — keep text dark and readable on the white banner */
+/* Light mode ï¿½ keep text dark and readable on the white banner */
 :root[data-theme="light"] .user-dashboard-name {
   color: #1e1b4b !important;
   text-shadow: none;
@@ -2441,4 +2448,137 @@
 
 :root[data-theme="light"] .user-dashboard-welcome .user-dashboard-sub {
   color: #334155 !important;
+}
+
+/* ---------------------------------------------------------------------------
+   PWA INSTALL CARD — Dropdown install/download section
+--------------------------------------------------------------------------- */
+.pwa-install-card {
+  margin: 4px 8px 8px;
+  padding: 14px 16px;
+  background: linear-gradient(135deg, rgba(79,70,229,0.12) 0%, rgba(139,92,246,0.08) 100%);
+  border: 1px solid rgba(139,92,246,0.25);
+  border-radius: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.pwa-install-card-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.pwa-install-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #4f46e5, #7c3aed);
+  color: #fff;
+  flex-shrink: 0;
+  box-shadow: 0 4px 12px rgba(79,70,229,0.4);
+}
+
+.pwa-install-icon svg {
+  width: 20px;
+  height: 20px;
+}
+
+.pwa-install-card-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.pwa-install-card-text strong {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--app-text);
+  line-height: 1.2;
+}
+
+.pwa-install-card-text span {
+  font-size: 0.74rem;
+  color: var(--app-text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pwa-install-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.pwa-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex: 1;
+  padding: 8px 12px;
+  border-radius: 9px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: none;
+  border: none;
+  transition: all 160ms ease;
+  white-space: nowrap;
+  font-family: inherit;
+}
+
+.pwa-btn svg {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+
+.pwa-btn-primary {
+  background: linear-gradient(135deg, #4f46e5, #7c3aed);
+  color: #fff;
+  box-shadow: 0 3px 10px rgba(79,70,229,0.35);
+}
+
+.pwa-btn-primary:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 5px 16px rgba(79,70,229,0.5);
+}
+
+.pwa-btn-primary:active {
+  transform: translateY(0);
+}
+
+.pwa-btn-secondary {
+  background: rgba(255,255,255,0.06);
+  color: var(--app-text-secondary);
+  border: 1px solid rgba(255,255,255,0.1);
+}
+
+.pwa-btn-secondary:hover {
+  background: rgba(255,255,255,0.1);
+  color: var(--app-text);
+  border-color: rgba(255,255,255,0.18);
+}
+
+/* Light mode */
+:root[data-theme="light"] .pwa-install-card {
+  background: linear-gradient(135deg, rgba(79,70,229,0.07) 0%, rgba(139,92,246,0.04) 100%);
+  border-color: rgba(79,70,229,0.2);
+}
+
+:root[data-theme="light"] .pwa-btn-secondary {
+  background: rgba(0,0,0,0.04);
+  color: var(--app-text-secondary);
+  border-color: var(--app-border);
+}
+
+:root[data-theme="light"] .pwa-btn-secondary:hover {
+  background: rgba(0,0,0,0.08);
+  color: var(--app-text);
 }

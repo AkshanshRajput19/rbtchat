@@ -7,6 +7,8 @@
     "dev": "vite",
     "build": "vite build",
     "lint": "eslint .",
+    "package-pwa": "node scripts/package-pwa.js",
+    "build-and-package": "vite build && node scripts/package-pwa.js",
     "preview": "vite preview"
   },
   "dependencies": {
@@ -17,6 +19,8 @@
     "socket.io-client": "^4.8.3"
   },
   "devDependencies": {
+    "archiver": "^5.3.1",
+    "vite-plugin-pwa": "^0.17.4",
     "@eslint/js": "^9.13.0",
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",

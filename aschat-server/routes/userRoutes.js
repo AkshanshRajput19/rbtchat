@@ -20,6 +20,40 @@ const getClientKey = (req) => {
     return req.ip || "unknown";
 };
 
+const multer = require("multer");
+const path = require("path");
+const fs = require("fs");
+const { avatarsUploadsDirectory } = require("../config/uploads");
+
+// Ensure avatars directory exists
+try {
+    fs.mkdirSync(avatarsUploadsDirectory, { recursive: true });
+} catch (err) {
+    console.warn("Could not create avatars directory:", err.message);
+}
+
+const avatarStorage = multer.diskStorage({
+    destination: function (req, file, cb) {
+        cb(null, avatarsUploadsDirectory);
+    },
+    filename: function (req, file, cb) {
+        const safeName = `${Date.now()}-${file.originalname.replace(/[^a-zA-Z0-9.\-]/g, "_")}`;
+        cb(null, safeName);
+    }
+});
+
+const avatarUpload = multer({
+    storage: avatarStorage,
+    limits: { fileSize: 4 * 1024 * 1024 }, // 4MB
+    fileFilter: (req, file, cb) => {
+        const allowed = /jpeg|jpg|png|gif/;
+        const mimetype = allowed.test(file.mimetype);
+        const extname = allowed.test(path.extname(file.originalname).toLowerCase());
+        if (mimetype && extname) return cb(null, true);
+        cb(new Error("Only image files are allowed (jpg, png, gif)."));
+    }
+});
+
 const rateLimitAuth = (req, res, next) => {
     const key = getClientKey(req);
     const now = Date.now();
@@ -118,7 +152,8 @@ router.post("/register", async (req, res) => {
                 name: user.name,
                 email: user.email,
                 role: user.role,
-                tenantId: user.tenantId
+                tenantId: user.tenantId,
+                avatar: user.avatar || ""
             }
         });
  
@@ -171,7 +206,8 @@ router.post("/login", rateLimitAuth, async (req, res) => {
                     name: user.name,
                     email: user.email,
                     role: user.role,
-                    tenantId: user.tenantId
+                    tenantId: user.tenantId,
+                    avatar: user.avatar || ""
                 }
             });
         }
@@ -252,7 +288,8 @@ router.post("/verify-otp", rateLimitAuth, async (req, res) => {
         name: user.name,
         email: user.email,
         role: user.role,
-        tenantId: user.tenantId
+        tenantId: user.tenantId,
+        avatar: user.avatar || ""
     }
 });
     } catch (error) {
@@ -290,6 +327,52 @@ router.post("/2fa/enable", authMiddleware, async (req, res) => {
     }
 });
 
+// Upload or replace avatar
+router.post("/users/avatar", authMiddleware, avatarUpload.single("avatar"), async (req, res) => {
+    try {
+        if (!req.file) {
+            return res.status(400).json({ success: false, message: "No file uploaded." });
+        }
+
+        const user = await User.findById(req.userId);
+        if (!user) return res.status(404).json({ success: false, message: "User not found." });
+
+        // delete previous avatar if present
+        if (user.avatar) {
+            const prevPath = path.join(avatarsUploadsDirectory, user.avatar);
+            try { fs.unlinkSync(prevPath); } catch (e) { /* ignore */ }
+        }
+
+        user.avatar = req.file.filename;
+        await user.save();
+
+        return res.json({ success: true, avatar: user.avatar });
+    } catch (error) {
+        console.error("Avatar upload error:", error);
+        return res.status(500).json({ success: false, message: "Unable to upload avatar." });
+    }
+});
+
+// Delete avatar
+router.delete("/users/avatar", authMiddleware, async (req, res) => {
+    try {
+        const user = await User.findById(req.userId);
+        if (!user) return res.status(404).json({ success: false, message: "User not found." });
+
+        if (user.avatar) {
+            const filePath = path.join(avatarsUploadsDirectory, user.avatar);
+            try { fs.unlinkSync(filePath); } catch (e) { /* ignore */ }
+            user.avatar = "";
+            await user.save();
+        }
+
+        return res.json({ success: true });
+    } catch (error) {
+        console.error("Avatar delete error:", error);
+        return res.status(500).json({ success: false, message: "Unable to delete avatar." });
+    }
+});
+
 // GET /users — all authenticated users can fetch the contacts list (used by Chat)
 router.get("/users", authMiddleware, async (req, res) => {
     try {
@@ -304,12 +387,12 @@ router.get("/users", authMiddleware, async (req, res) => {
             ]
         })
             .find({ _id: { $ne: req.userId } })
-            .select("name email role tenantId")
+            .select("name email role tenantId avatar")
             .sort({ name: 1 });
 
         if (!users.length) {
-            users = await User.find({ _id: { $ne: req.userId } })
-                .select("name email role tenantId")
+                users = await User.find({ _id: { $ne: req.userId } })
+                .select("name email role tenantId avatar")
                 .sort({ name: 1 });
         }
 
@@ -340,7 +423,7 @@ router.get("/users/admin", authMiddleware, requireRole("manager"), async (req, r
                 { tenantId: null }
             ]
         })
-            .select("name email role tenantId createdAt")
+            .select("name email role tenantId createdAt avatar")
             .sort({ name: 1 });
 
         if (!users.length) {
@@ -363,3 +446,4 @@ router.get("/users/admin", authMiddleware, requireRole("manager"), async (req, r
 });
 
 module.exports = router;
+

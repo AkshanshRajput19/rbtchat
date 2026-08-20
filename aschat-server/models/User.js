@@ -35,6 +35,12 @@ const userSchema = new mongoose.Schema({
         default: ""
     },
 
+    avatar: {
+        type: String,
+        trim: true,
+        default: ""
+    },
+
     tenantId: {
         type: String,
         required: true,

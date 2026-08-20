@@ -1,6 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
+import AvatarViewer from "./AvatarViewer";
 import { getSettingsPageForSection } from "./settingsSections";
 import "./Settings.css";
+import { uploadAvatar, deleteAvatar, getActiveServerOrigin } from "../api";
 
 const SETTINGS_STORAGE_KEY = "rbtchatPreferences";
 
@@ -261,6 +263,11 @@ function Settings({
     }
 
     setProfileForm(buildInitialProfileForm(currentUser, preferences.profile));
+    setAvatarUrl(
+      currentUser?.avatar
+        ? `${getActiveServerOrigin()}/uploads/avatars/${currentUser.avatar}`
+        : null
+    );
   }, [currentUser, preferences.profile, section]);
 
   const initials = currentUser.name
@@ -269,6 +276,15 @@ function Settings({
     .join("")
     .slice(0, 2)
     .toUpperCase();
+
+  const [avatarUrl, setAvatarUrl] = useState(() => {
+    return currentUser?.avatar
+      ? `${getActiveServerOrigin()}/uploads/avatars/${currentUser.avatar}`
+      : null;
+  });
+  const [avatarUploading, setAvatarUploading] = useState(false);
+  const fileInputRef = useRef(null);
+  const [viewerOpen, setViewerOpen] = useState(false);
 
   const updateSection = (sectionName, updater) => {
     setPreferences((currentPreferences) => ({
@@ -549,10 +565,71 @@ function Settings({
   const renderProfile = () => (
     <section className="settings-card settings-card-large">
       <div className="settings-profile-hero">
-        <div className="settings-profile-avatar">{initials}</div>
+        <div className="settings-profile-avatar">
+            {avatarUrl ? (
+              <img src={avatarUrl} alt="avatar" onClick={() => setViewerOpen(true)} />
+            ) : (
+              initials
+            )}
+          </div>
         <div className="settings-profile-copy">
           <strong>{currentUser.name}</strong>
           <span>{currentUser.email}</span>
+          <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              style={{ display: "none" }}
+              onChange={async (e) => {
+                const f = e.target.files?.[0];
+                if (!f) return;
+                try {
+                  setAvatarUploading(true);
+                  const res = await uploadAvatar(f);
+                  const url = `${getActiveServerOrigin()}/uploads/avatars/${res.avatar}`;
+                  setAvatarUrl(url);
+                  setNotice("Avatar uploaded.");
+                  onProfileSave?.({ avatar: res.avatar });
+                } catch (err) {
+                  console.error(err);
+                  setNotice("Could not upload avatar.");
+                } finally {
+                  setAvatarUploading(false);
+                  e.target.value = null;
+                }
+              }}
+            />
+
+            <button
+              type="button"
+              className="settings-secondary-button"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={avatarUploading}
+            >
+              {avatarUploading ? "Uploading…" : "Change photo"}
+            </button>
+
+            <button
+              type="button"
+              className="settings-secondary-button"
+              onClick={async () => {
+                const confirmDelete = window.confirm("Remove profile photo?");
+                if (!confirmDelete) return;
+                try {
+                  await deleteAvatar();
+                  setAvatarUrl(null);
+                  setNotice("Avatar removed.");
+                  onProfileSave?.({ avatar: "" });
+                } catch (err) {
+                  console.error(err);
+                  setNotice("Could not delete avatar.");
+                }
+              }}
+            >
+              Remove
+            </button>
+          </div>
         </div>
       </div>
 
@@ -632,6 +709,30 @@ function Settings({
           Save changes
         </button>
       </div>
+      <div style={{ marginTop: 18 }}>
+        <h4>Install & Download</h4>
+        <p style={{ marginTop: 6 }}>Install as an app or download a packaged PWA.</p>
+        <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
+          <button
+            type="button"
+            className="settings-secondary-button"
+            onClick={async () => {
+              try {
+                await promptInstall?.();
+              } catch (e) {
+                setNotice('Install prompt not available on this browser.');
+              }
+            }}
+          >Install App</button>
+
+          <a
+            href={`${getActiveServerOrigin()}/pwa-packages/rbtchat-pwa-latest.zip`}
+            className="settings-secondary-button"
+            style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center', padding: '8px 12px' }}
+          >Download</a>
+        </div>
+      </div>
+      <AvatarViewer src={avatarUrl} open={viewerOpen} onClose={()=>setViewerOpen(false)} />
     </section>
   );
 

@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { getPageTitle, getSettingsPageForSection } from "./settingsSections";
 import { useRole } from "../context/RoleContext";
+import { getActiveServerOrigin } from "../api";
 import "./DashboardLayout.css";
+import AvatarViewer from "./AvatarViewer";
 
 function MenuIcon() {
   return (
@@ -146,6 +148,8 @@ function Header({
   onThemeChange,
   onNavigate,
   onLogout,
+  deferredPrompt,
+  promptInstall,
 }) {
   const { isAdmin, isManager, userRole } = useRole();
   const canSeeAdminNav = isAdmin || isManager;
@@ -163,6 +167,9 @@ function Header({
     setIsMenuOpen(false);
     setIsAppearanceOpen(false);
   };
+
+  const [viewerOpen, setViewerOpen] = useState(false);
+  const [viewerSrc, setViewerSrc] = useState("");
 
   useEffect(() => {
     const handlePointerDown = (event) => {
@@ -224,6 +231,7 @@ function Header({
 
         <div>
           <p>RBTChat workspace</p>
+          <AvatarViewer src={viewerSrc} open={viewerOpen} onClose={() => setViewerOpen(false)} />
           <h1>{getPageTitle(page)}</h1>
         </div>
       </div>
@@ -249,7 +257,16 @@ function Header({
             aria-haspopup="menu"
             onClick={() => setIsMenuOpen((open) => !open)}
           >
-            <div className="dashboard-user-avatar">{initials}</div>
+            <div className="dashboard-user-avatar">
+              {currentUser?.avatar ? (
+                <img
+                  src={`${getActiveServerOrigin()}/uploads/avatars/${currentUser.avatar}`}
+                  alt="avatar"
+                />
+              ) : (
+                initials
+              )}
+            </div>
           </button>
 
           <div className={`dashboard-user-dropdown ${isMenuOpen ? "open" : ""}`}>
@@ -258,7 +275,67 @@ function Header({
               <span>{currentUser.email}</span>
             </div>
 
+            {/* ── PWA Install Card ─────────────────────────────── */}
+            <div className="pwa-install-card">
+              <div className="pwa-install-card-header">
+                <div className="pwa-install-icon">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <rect x="5" y="2" width="14" height="20" rx="3" />
+                    <circle cx="12" cy="17.5" r="1" fill="currentColor" stroke="none" />
+                  </svg>
+                </div>
+                <div className="pwa-install-card-text">
+                  <strong>RBTChat App</strong>
+                  <span>Install for offline access</span>
+                </div>
+              </div>
+              <div className="pwa-install-actions">
+                {promptInstall && (
+                  <button
+                    type="button"
+                    className="pwa-btn pwa-btn-primary"
+                    onClick={async () => {
+                      try { await promptInstall(); } catch (e) { console.error("Install failed", e); }
+                    }}
+                  >
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M12 2v13M8 11l4 4 4-4" />
+                      <path d="M4 17v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2" />
+                    </svg>
+                    Install
+                  </button>
+                )}
+                <a
+                  href={`${getActiveServerOrigin()}/pwa-packages/rbtchat-pwa-latest.zip`}
+                  className="pwa-btn pwa-btn-secondary"
+                  download="rbtchat-pwa.zip"
+                >
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                    <polyline points="7 10 12 15 17 10" />
+                    <line x1="12" y1="15" x2="12" y2="3" />
+                  </svg>
+                  Download ZIP
+                </a>
+              </div>
+            </div>
+
+
             <hr />
+
+            <button
+              type="button"
+              className="dashboard-theme-option"
+              onClick={() => {
+                setViewerSrc(`${getActiveServerOrigin()}/uploads/avatars/${currentUser.avatar}`);
+                setViewerOpen(true);
+                closeMenu();
+              }}
+            >
+              <ProfileIcon />
+              <span>View avatar</span>
+            </button>
+
 
             {canSeeAdminNav && (
               <button

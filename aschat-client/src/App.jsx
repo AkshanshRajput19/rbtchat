@@ -19,6 +19,7 @@ import { UNAUTHORIZED_EVENT } from "./api";
 import { getSettingsSection, isSettingsLikePage } from "./components/settingsSections";
 import { connectSocket, disconnectSocket } from "./socket";
 import "./components/DashboardLayout.css";
+import usePWAInstall from './hooks/usePWAInstall';
 
 const THEME_STORAGE_KEY = "rbtchatTheme";
 const SUBSCRIPTION_PAGES = new Set([
@@ -69,6 +70,8 @@ function App() {
   });
   const [socket, setSocket] = useState(null);
   const [lastNonSettingsPage, setLastNonSettingsPage] = useState("chats");
+  const { promptInstall, deferredPrompt } = usePWAInstall();
+
 
   const settingsSection = getSettingsSection(activePage);
   const isSubscriptionPage = SUBSCRIPTION_PAGES.has(activePage);
@@ -192,6 +195,8 @@ function App() {
               onThemeChange={setTheme}
               onNavigate={setActivePage}
               onLogout={handleLogout}
+              deferredPrompt={deferredPrompt}
+              promptInstall={promptInstall}
             />
 
             <div className="dashboard-content">
