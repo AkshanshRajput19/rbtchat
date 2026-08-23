@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { isSettingsLikePage } from "./settingsSections";
 import { useRole } from "../context/RoleContext";
+import { useAppBranding } from "../utils/branding";
 import "./DashboardLayout.css";
 
 // ─── SVG Icons ────────────────────────────────────────────────────────────────
@@ -182,6 +183,8 @@ function Sidebar({ activePage, isOpen, onNavigate, onClose }) {
     navigate("subscription");
   };
 
+  const branding = useAppBranding();
+
   // Role label shown under brand
   const roleLabel = {
     admin: "Administrator",
@@ -200,9 +203,11 @@ function Sidebar({ activePage, isOpen, onNavigate, onClose }) {
 
       <aside className={`dashboard-sidebar ${isOpen ? "open" : ""}`}>
         <div className="dashboard-brand">
-          <div className="dashboard-brand-mark">RC</div>
+          <div className="dashboard-brand-mark">
+            <img src={branding.logoUrl || "/logo.png"} alt={branding.appName || "RBTChat"} style={{ width: "100%", height: "100%", borderRadius: "inherit", objectFit: "cover" }} />
+          </div>
           <div>
-            <strong>RBTChat</strong>
+            <strong>{branding.appName || "RBTChat"}</strong>
             <span>{roleLabel}</span>
           </div>
         </div>

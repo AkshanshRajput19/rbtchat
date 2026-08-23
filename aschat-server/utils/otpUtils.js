@@ -287,28 +287,26 @@ const sendOtpEmail = async (recipient, code) => {
     }
   }
 
-  if ((emailTransport === "auto" || emailTransport === "smtp") && hasSmtpConfig) {
+  if (hasGmailConfig || (host && host.toLowerCase().includes("gmail")) || (user && user.toLowerCase().includes("gmail"))) {
+    transporterOptions = {
+      service: "gmail",
+      auth: {
+        user: gmailUser || user,
+        pass: normalizeGmailAppPassword(gmailPass || pass),
+      },
+    };
+    fromAddress = process.env.SMTP_FROM || `RBTChat <${gmailUser || user}>`;
+  } else if ((emailTransport === "auto" || emailTransport === "smtp") && hasSmtpConfig) {
     transporterOptions = {
       host,
       port,
       secure: port === 465,
-      requireTLS: true,
+      requireTLS: false,
       auth: { user, pass },
-    };
-  } else if (
-    (emailTransport === "auto" || emailTransport === "gmail") &&
-    hasGmailConfig
-  ) {
-    transporterOptions = {
-      host: "smtp.gmail.com",
-      port: 465,
-      secure: true,
-      auth: {
-        user: gmailUser,
-        pass: gmailPass,
+      tls: {
+        rejectUnauthorized: false,
       },
     };
-    fromAddress = process.env.SMTP_FROM || gmailUser;
   }
 
   if (!transporterOptions) {

@@ -9,6 +9,7 @@ export const SETTINGS_SECTION_PAGE = {
   help: "settings-help",
   appearance: "settings-appearance",
   video: "settings-video",
+  logoCustomizer: "settings-logo",
 };
 
 const SETTINGS_PAGE_SECTION = Object.entries(SETTINGS_SECTION_PAGE).reduce(
@@ -43,6 +44,7 @@ const PAGE_TITLES = {
   "settings-help": "Help & Feedback",
   "settings-appearance": "Appearance",
   "settings-video": "Video & voice",
+  "settings-logo": "Logo Customizer",
 };
 
 export function getSettingsSection(page) {

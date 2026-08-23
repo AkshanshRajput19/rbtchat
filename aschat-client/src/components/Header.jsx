@@ -2,8 +2,10 @@ import { useEffect, useRef, useState } from "react";
 import { getPageTitle, getSettingsPageForSection } from "./settingsSections";
 import { useRole } from "../context/RoleContext";
 import { getActiveServerOrigin } from "../api";
+import PWAInstallModal from "./PWAInstallModal";
 import "./DashboardLayout.css";
 import AvatarViewer from "./AvatarViewer";
+
 
 function MenuIcon() {
   return (
@@ -170,6 +172,8 @@ function Header({
 
   const [viewerOpen, setViewerOpen] = useState(false);
   const [viewerSrc, setViewerSrc] = useState("");
+  const [pwaModalOpen, setPwaModalOpen] = useState(false);
+
 
   useEffect(() => {
     const handlePointerDown = (event) => {
@@ -217,7 +221,9 @@ function Header({
   };
 
   return (
+    <>
     <header className="dashboard-header">
+
       <div className="dashboard-header-title">
         <button
           className="mobile-menu-button"
@@ -290,21 +296,17 @@ function Header({
                 </div>
               </div>
               <div className="pwa-install-actions">
-                {promptInstall && (
-                  <button
-                    type="button"
-                    className="pwa-btn pwa-btn-primary"
-                    onClick={async () => {
-                      try { await promptInstall(); } catch (e) { console.error("Install failed", e); }
-                    }}
-                  >
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                      <path d="M12 2v13M8 11l4 4 4-4" />
-                      <path d="M4 17v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2" />
-                    </svg>
-                    Install
-                  </button>
-                )}
+                <button
+                  type="button"
+                  className="pwa-btn pwa-btn-primary"
+                  onClick={() => { closeMenu(); setPwaModalOpen(true); }}
+                >
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M12 2v13M8 11l4 4 4-4" />
+                    <path d="M4 17v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2" />
+                  </svg>
+                  Install
+                </button>
                 <a
                   href={`${getActiveServerOrigin()}/pwa-packages/rbtchat-pwa-latest.zip`}
                   className="pwa-btn pwa-btn-secondary"
@@ -464,6 +466,13 @@ function Header({
         </div>
       </div>
     </header>
+
+    <PWAInstallModal
+      open={pwaModalOpen}
+      onClose={() => setPwaModalOpen(false)}
+      promptInstall={promptInstall}
+    />
+  </>
   );
 }
 

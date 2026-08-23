@@ -1816,11 +1816,26 @@ button {
 :root[data-theme="light"] .composer-hub-header strong,
 :root[data-theme="light"] .delete-menu button,
 :root[data-theme="light"] .selected-user-details h2,
-:root[data-theme="light"] .empty-chat h2,
-:root[data-theme="light"] .welcome-screen h1,
 :root[data-theme="light"] .conversation-heading h3,
 :root[data-theme="light"] .sidebar-title h2 {
   color: var(--app-text);
+}
+
+:root[data-theme="light"] .empty-chat h2,
+:root[data-theme="light"] .welcome-screen h1 {
+  color: #0f172a !important;
+  font-weight: 800 !important;
+}
+
+:root[data-theme="light"] .empty-chat p,
+:root[data-theme="light"] .welcome-screen p {
+  color: #475569 !important;
+  font-weight: 500 !important;
+}
+
+:root[data-theme="light"] .empty-chat-logo,
+:root[data-theme="light"] .welcome-logo {
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
 }
 
 :root[data-theme="light"] .online-dot {
@@ -1831,22 +1846,18 @@ button {
   color: var(--app-success);
 }
 
-:root[data-theme="light"] .messages {
-  background-color: #f5f8fc;
-  background-image:
-    radial-gradient(circle at 20% 20%, rgba(99, 102, 241, 0.12) 0 2px, transparent 3px),
-    radial-gradient(circle at 80% 40%, rgba(37, 99, 235, 0.1) 0 2px, transparent 3px);
-}
-
 :root[data-theme="light"] .encryption-notice {
-  color: var(--app-accent);
-  background: #eef2ff;
+  color: #4338ca;
+  background: rgba(238, 242, 255, 0.9);
+  border: 1px solid rgba(199, 210, 254, 0.6);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
 }
 
 :root[data-theme="light"] .message-bubble {
   color: var(--app-text);
   background: #ffffff;
-  box-shadow: 0 10px 24px rgba(148, 163, 184, 0.2);
+  box-shadow: 0 4px 16px rgba(148, 163, 184, 0.18);
+  border: 1px solid rgba(0, 0, 0, 0.04);
 }
 
 :root[data-theme="light"] .message-row.mine .message-bubble {

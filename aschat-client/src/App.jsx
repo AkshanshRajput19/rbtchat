@@ -255,6 +255,7 @@ function App() {
                 <Chat
                   currentUser={session.user}
                   socket={socket}
+                  onNavigate={setActivePage}
                 />
               )}
             </div>

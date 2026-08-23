@@ -1,0 +1,1194 @@
+import React, { useState, useEffect } from "react";
+import "./WhatsAppFeatures.css";
+
+// ── 1. ADVERTISE MODAL ────────────────────────────────────────────────────────
+export function WhatsAppAdvertiseModal({ open, onClose, currentUser }) {
+  const [activeTab, setActiveTab] = useState("create");
+  const [campaignName, setCampaignName] = useState("");
+  const [headline, setHeadline] = useState("");
+  const [targetPlacement, setTargetPlacement] = useState("Chats Sidebar");
+  const [ctaText, setCtaText] = useState("Chat with Us");
+  const [destinationUrl, setDestinationUrl] = useState("https://rbtchat.com/contact");
+  const [dailyBudget, setDailyBudget] = useState(15);
+  const [adImage, setAdImage] = useState("🚀");
+  const [launchedNotice, setLaunchedNotice] = useState("");
+  const [campaigns, setCampaigns] = useState(() => {
+    try {
+      const saved = localStorage.getItem("rbtchatAdsCampaigns");
+      return saved ? JSON.parse(saved) : [
+        {
+          id: "ad-1",
+          name: "RBTChat Pro Summer Offer",
+          headline: "Get 50% off on all enterprise plans this week!",
+          placement: "Chats Sidebar",
+          cta: "Claim Offer",
+          budget: 25,
+          active: true,
+          impressions: 1420,
+          clicks: 312,
+        },
+      ];
+    } catch {
+      return [];
+    }
+  });
+
+  useEffect(() => {
+    localStorage.setItem("rbtchatAdsCampaigns", JSON.stringify(campaigns));
+  }, [campaigns]);
+
+  if (!open) return null;
+
+  const handleLaunch = (e) => {
+    e.preventDefault();
+    if (!campaignName.trim() || !headline.trim()) return;
+
+    const newAd = {
+      id: "ad-" + Date.now(),
+      name: campaignName.trim(),
+      headline: headline.trim(),
+      placement: targetPlacement,
+      cta: ctaText,
+      destinationUrl,
+      budget: Number(dailyBudget),
+      active: true,
+      impressions: 1,
+      clicks: 0,
+      icon: adImage,
+    };
+
+    setCampaigns([newAd, ...campaigns]);
+    setLaunchedNotice("✨ Sponsored ad campaign launched successfully!");
+    setCampaignName("");
+    setHeadline("");
+    setTimeout(() => {
+      setLaunchedNotice("");
+      setActiveTab("active");
+    }, 1400);
+  };
+
+  const toggleCampaignStatus = (id) => {
+    setCampaigns(
+      campaigns.map((c) => (c.id === id ? { ...c, active: !c.active } : c))
+    );
+  };
+
+  const deleteCampaign = (id) => {
+    setCampaigns(campaigns.filter((c) => c.id !== id));
+  };
+
+  return (
+    <div className="wa-modal-overlay" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="wa-modal-card large">
+        <div className="wa-modal-header">
+          <div>
+            <h3>📢 Advertise on RBTChat</h3>
+            <p>Create sponsored promotions, broadcast offers, and reach workspace members.</p>
+          </div>
+          <button type="button" className="wa-close-btn" onClick={onClose}>✕</button>
+        </div>
+
+        <div className="wa-modal-body">
+          <div className="wa-tab-nav">
+            <button
+              type="button"
+              className={`wa-tab-btn ${activeTab === "create" ? "active" : ""}`}
+              onClick={() => setActiveTab("create")}
+            >
+              + Create Campaign
+            </button>
+            <button
+              type="button"
+              className={`wa-tab-btn ${activeTab === "active" ? "active" : ""}`}
+              onClick={() => setActiveTab("active")}
+            >
+              📊 Active Ads ({campaigns.filter((c) => c.active).length})
+            </button>
+          </div>
+
+          {launchedNotice && (
+            <div style={{ padding: "12px 16px", borderRadius: 12, background: "rgba(34,197,94,0.15)", border: "1px solid rgba(34,197,94,0.35)", color: "#4ade80", fontSize: 13 }}>
+              {launchedNotice}
+            </div>
+          )}
+
+          {activeTab === "create" ? (
+            <form onSubmit={handleLaunch} style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+              <div className="wa-form-group">
+                <label>Campaign Name *</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. Summer Promo 2026 / Product Launch"
+                  value={campaignName}
+                  onChange={(e) => setCampaignName(e.target.value)}
+                />
+              </div>
+
+              <div className="wa-form-group">
+                <label>Headline / Ad Message *</label>
+                <textarea
+                  rows="2"
+                  required
+                  placeholder="e.g. 🚀 Boost your team productivity with RBTChat's AI smart reply tools!"
+                  value={headline}
+                  onChange={(e) => setHeadline(e.target.value)}
+                />
+              </div>
+
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+                <div className="wa-form-group">
+                  <label>Target Placement</label>
+                  <select value={targetPlacement} onChange={(e) => setTargetPlacement(e.target.value)}>
+                    <option>Chats Sidebar</option>
+                    <option>Community Hub</option>
+                    <option>Channel Highlights</option>
+                    <option>Broadcast Banner</option>
+                  </select>
+                </div>
+
+                <div className="wa-form-group">
+                  <label>Action Button (CTA)</label>
+                  <select value={ctaText} onChange={(e) => setCtaText(e.target.value)}>
+                    <option>Chat with Us</option>
+                    <option>Visit Link</option>
+                    <option>Claim Offer</option>
+                    <option>Join Channel</option>
+                    <option>Learn More</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="wa-form-group">
+                <label>Destination Web URL or User Contact</label>
+                <input
+                  type="text"
+                  placeholder="https://example.com/promo"
+                  value={destinationUrl}
+                  onChange={(e) => setDestinationUrl(e.target.value)}
+                />
+              </div>
+
+              <div className="wa-form-group">
+                <label>Daily Budget: ${dailyBudget}/day (Est. reach: {(dailyBudget * 280).toLocaleString()} views)</label>
+                <input
+                  type="range"
+                  min="5"
+                  max="100"
+                  step="5"
+                  value={dailyBudget}
+                  onChange={(e) => setDailyBudget(e.target.value)}
+                />
+              </div>
+
+              <div className="wa-ad-preview-box">
+                <span className="wa-sponsored-tag">📢 Live Sponsored Ad Preview</span>
+                <div className="wa-ad-card-mockup">
+                  <div className="wa-ad-mockup-img">{adImage}</div>
+                  <div className="wa-ad-mockup-content">
+                    <strong>{campaignName || "Your Brand / Campaign Name"}</strong>
+                    <p>{headline || "Your promotional headline message will appear here in high-visibility placements."}</p>
+                  </div>
+                  <span className="wa-ad-cta-badge">{ctaText}</span>
+                </div>
+              </div>
+
+              <div className="wa-modal-footer" style={{ margin: "10px -24px -20px", background: "transparent" }}>
+                <button type="button" className="wa-btn-secondary" onClick={onClose}>Cancel</button>
+                <button type="submit" className="wa-btn-primary">🚀 Launch Ad Campaign</button>
+              </div>
+            </form>
+          ) : (
+            <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+              {campaigns.length === 0 ? (
+                <div style={{ textAlign: "center", padding: "30px 20px", color: "var(--app-text-muted)" }}>
+                  <p>No active ad campaigns yet. Click "+ Create Campaign" to launch your first sponsored ad.</p>
+                </div>
+              ) : (
+                campaigns.map((c) => (
+                  <div key={c.id} className="wa-ad-card-mockup" style={{ justifyContent: "space-between" }}>
+                    <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
+                      <div className="wa-ad-mockup-img">{c.icon || "📢"}</div>
+                      <div>
+                        <strong>{c.name}</strong>
+                        <p style={{ margin: "2px 0 0", fontSize: 12, color: "var(--app-text-muted)" }}>
+                          {c.placement} • ${c.budget}/day • <strong>{c.impressions}</strong> views • <strong>{c.clicks}</strong> clicks
+                        </p>
+                      </div>
+                    </div>
+                    <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                      <button
+                        type="button"
+                        className={c.active ? "wa-btn-secondary" : "wa-btn-primary"}
+                        style={{ padding: "6px 12px", fontSize: 12 }}
+                        onClick={() => toggleCampaignStatus(c.id)}
+                      >
+                        {c.active ? "Pause" : "Resume"}
+                      </button>
+                      <button
+                        type="button"
+                        className="wa-btn-danger"
+                        style={{ padding: "6px 10px", fontSize: 12 }}
+                        onClick={() => deleteCampaign(c.id)}
+                        title="Delete Campaign"
+                      >
+                        🗑️
+                      </button>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── 2. NEW GROUP MODAL ────────────────────────────────────────────────────────
+export function WhatsAppNewGroupModal({ open, onClose, users = [], onCreateGroup }) {
+  const [groupSubject, setGroupSubject] = useState("");
+  const [groupDesc, setGroupDesc] = useState("");
+  const [selectedUserIds, setSelectedUserIds] = useState([]);
+  const [search, setSearch] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  if (!open) return null;
+
+  const toggleUser = (userId) => {
+    if (selectedUserIds.includes(userId)) {
+      setSelectedUserIds(selectedUserIds.filter((id) => id !== userId));
+    } else {
+      setSelectedUserIds([...selectedUserIds, userId]);
+    }
+  };
+
+  const filteredUsers = users.filter((u) =>
+    u.name?.toLowerCase().includes(search.toLowerCase()) ||
+    u.email?.toLowerCase().includes(search.toLowerCase())
+  );
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (!groupSubject.trim()) {
+      setError("Please enter a group subject / name.");
+      return;
+    }
+    if (selectedUserIds.length === 0) {
+      setError("Please select at least one group participant.");
+      return;
+    }
+
+    setLoading(true);
+    setError("");
+    try {
+      await onCreateGroup({
+        name: groupSubject.trim(),
+        description: groupDesc.trim(),
+        members: selectedUserIds,
+      });
+      setGroupSubject("");
+      setGroupDesc("");
+      setSelectedUserIds([]);
+      onClose();
+    } catch (err) {
+      setError(err?.message || "Failed to create group.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="wa-modal-overlay" onClick={(e) => e.target === e.currentTarget && !loading && onClose()}>
+      <div className="wa-modal-card">
+        <div className="wa-modal-header">
+          <div>
+            <h3>👥 New Group</h3>
+            <p>Add participants and create a group conversation</p>
+          </div>
+          <button type="button" className="wa-close-btn" onClick={onClose} disabled={loading}>✕</button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="wa-modal-body">
+          {error && (
+            <div style={{ padding: "10px 14px", borderRadius: 10, background: "rgba(239,68,68,0.15)", border: "1px solid rgba(239,68,68,0.3)", color: "#f87171", fontSize: 13 }}>
+              {error}
+            </div>
+          )}
+
+          <div className="wa-form-group">
+            <label>Group Subject *</label>
+            <input
+              type="text"
+              required
+              maxLength={60}
+              placeholder="e.g. Project Alpha, Family, Core Team"
+              value={groupSubject}
+              onChange={(e) => setGroupSubject(e.target.value)}
+              autoFocus
+            />
+          </div>
+
+          <div className="wa-form-group">
+            <label>Group Description (Optional)</label>
+            <textarea
+              rows="2"
+              placeholder="What is this group about?"
+              value={groupDesc}
+              onChange={(e) => setGroupDesc(e.target.value)}
+            />
+          </div>
+
+          <div className="wa-form-group">
+            <label>Select Participants ({selectedUserIds.length} selected) *</label>
+            {selectedUserIds.length > 0 && (
+              <div className="wa-selected-pills-bar">
+                {selectedUserIds.map((id) => {
+                  const user = users.find((u) => u._id === id);
+                  return (
+                    <span key={id} className="wa-pill">
+                      {user?.name || "User"}
+                      <button type="button" className="wa-pill-remove" onClick={() => toggleUser(id)}>✕</button>
+                    </span>
+                  );
+                })}
+              </div>
+            )}
+
+            <input
+              type="text"
+              placeholder="🔍 Search contacts to add..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              style={{ marginBottom: 6 }}
+            />
+
+            <div className="wa-user-select-list">
+              {filteredUsers.length === 0 ? (
+                <div style={{ padding: 16, textAlign: "center", color: "var(--app-text-muted)", fontSize: 13 }}>
+                  No contacts found.
+                </div>
+              ) : (
+                filteredUsers.map((user) => {
+                  const isSelected = selectedUserIds.includes(user._id);
+                  return (
+                    <div
+                      key={user._id}
+                      className={`wa-user-select-item ${isSelected ? "selected" : ""}`}
+                      onClick={() => toggleUser(user._id)}
+                    >
+                      <div className="wa-user-item-left">
+                        <div style={{ width: 34, height: 34, borderRadius: "50%", background: "#4f46e5", color: "#fff", display: "grid", placeItems: "center", fontWeight: 700, fontSize: 13 }}>
+                          {user.name?.slice(0, 2).toUpperCase() || "U"}
+                        </div>
+                        <div>
+                          <strong style={{ fontSize: 13, display: "block" }}>{user.name}</strong>
+                          <span style={{ fontSize: 11, color: "var(--app-text-muted)" }}>{user.email}</span>
+                        </div>
+                      </div>
+                      <div className="wa-checkbox-circle">✓</div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </div>
+
+          <div className="wa-modal-footer" style={{ margin: "10px -24px -20px" }}>
+            <button type="button" className="wa-btn-secondary" onClick={onClose} disabled={loading}>Cancel</button>
+            <button type="submit" className="wa-btn-primary" disabled={loading}>
+              {loading ? "Creating..." : "✓ Create Group"}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+// ── 3. COMMUNITIES MODAL ──────────────────────────────────────────────────────
+export function WhatsAppCommunitiesModal({ open, onClose, onSelectGroup }) {
+  const [activeTab, setActiveTab] = useState("explore");
+  const [communityName, setCommunityName] = useState("");
+  const [communityEmoji, setCommunityEmoji] = useState("🏢");
+  const [communityDesc, setCommunityDesc] = useState("");
+  const [communities, setCommunities] = useState(() => {
+    try {
+      const saved = localStorage.getItem("rbtchatCommunities");
+      return saved ? JSON.parse(saved) : [
+        {
+          id: "comm-1",
+          name: "RBTChat Workspace Hub",
+          emoji: "🏢",
+          description: "Official workplace community for cross-team coordination.",
+          groups: [
+            { id: "cg-1", name: "📢 Announcements & Company News", count: 128 },
+            { id: "cg-2", name: "💬 General Coffee & Chat", count: 96 },
+            { id: "cg-3", name: "💡 Ideas & Product Feedback", count: 64 },
+          ],
+        },
+        {
+          id: "comm-2",
+          name: "Developers & Engineering Guild",
+          emoji: "💻",
+          description: "Frontend, backend, architecture, and code reviews.",
+          groups: [
+            { id: "cg-4", name: "⚡ Frontend & UI/UX Guild", count: 42 },
+            { id: "cg-5", name: "🛠️ Backend, APIs & Cloud Ops", count: 38 },
+            { id: "cg-6", name: "🐞 Bug Hunters & Testing", count: 25 },
+          ],
+        },
+        {
+          id: "comm-3",
+          name: "Designers & Creative Lab",
+          emoji: "🎨",
+          description: "Figma prototypes, brand assets, and creative feedback.",
+          groups: [
+            { id: "cg-7", name: "✨ UI Inspiration & Prototypes", count: 31 },
+            { id: "cg-8", name: "🎯 Brand & Graphic Assets", count: 27 },
+          ],
+        },
+      ];
+    } catch {
+      return [];
+    }
+  });
+
+  useEffect(() => {
+    localStorage.setItem("rbtchatCommunities", JSON.stringify(communities));
+  }, [communities]);
+
+  if (!open) return null;
+
+  const handleCreateCommunity = (e) => {
+    e.preventDefault();
+    if (!communityName.trim()) return;
+
+    const newComm = {
+      id: "comm-" + Date.now(),
+      name: communityName.trim(),
+      emoji: communityEmoji || "🌐",
+      description: communityDesc.trim() || "Community for team collaboration.",
+      groups: [
+        { id: "cg-" + Date.now(), name: "📢 General Announcements", count: 1 },
+      ],
+    };
+
+    setCommunities([newComm, ...communities]);
+    setCommunityName("");
+    setCommunityDesc("");
+    setActiveTab("explore");
+  };
+
+  return (
+    <div className="wa-modal-overlay" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="wa-modal-card large">
+        <div className="wa-modal-header">
+          <div>
+            <h3>🌐 WhatsApp Communities</h3>
+            <p>Bring related topic groups under one roof for seamless coordination.</p>
+          </div>
+          <button type="button" className="wa-close-btn" onClick={onClose}>✕</button>
+        </div>
+
+        <div className="wa-modal-body">
+          <div className="wa-tab-nav">
+            <button
+              type="button"
+              className={`wa-tab-btn ${activeTab === "explore" ? "active" : ""}`}
+              onClick={() => setActiveTab("explore")}
+            >
+              Explore Communities ({communities.length})
+            </button>
+            <button
+              type="button"
+              className={`wa-tab-btn ${activeTab === "new" ? "active" : ""}`}
+              onClick={() => setActiveTab("new")}
+            >
+              + New Community
+            </button>
+          </div>
+
+          {activeTab === "explore" ? (
+            <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+              <div className="wa-community-banner">
+                <span style={{ fontSize: 32 }}>🌐</span>
+                <div>
+                  <strong style={{ fontSize: 14, color: "var(--app-text)" }}>Communities on RBTChat</strong>
+                  <p style={{ margin: "3px 0 0", fontSize: 12, color: "var(--app-text-muted)" }}>
+                    Organize multiple groups and send announcements to all members at once.
+                  </p>
+                </div>
+              </div>
+
+              {communities.map((comm) => (
+                <div key={comm.id} className="wa-community-card">
+                  <div className="wa-community-head">
+                    <div className="wa-community-title-row">
+                      <div className="wa-community-icon-box">{comm.emoji}</div>
+                      <div>
+                        <strong style={{ fontSize: 15 }}>{comm.name}</strong>
+                        <p style={{ margin: "2px 0 0", fontSize: 12, color: "var(--app-text-muted)" }}>
+                          {comm.description}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="wa-community-groups-list">
+                    {comm.groups.map((grp) => (
+                      <div
+                        key={grp.id}
+                        className="wa-subgroup-pill"
+                        onClick={() => {
+                          onClose();
+                          onSelectGroup?.({ name: grp.name, _id: grp.id });
+                        }}
+                      >
+                        <span>{grp.name}</span>
+                        <span style={{ fontSize: 11, color: "var(--app-text-muted)" }}>
+                          {grp.count} members ➔
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <form onSubmit={handleCreateCommunity} style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+              <div style={{ display: "grid", gridTemplateColumns: "80px 1fr", gap: 12 }}>
+                <div className="wa-form-group">
+                  <label>Icon</label>
+                  <select value={communityEmoji} onChange={(e) => setCommunityEmoji(e.target.value)}>
+                    <option>🏢</option>
+                    <option>💻</option>
+                    <option>🎨</option>
+                    <option>🚀</option>
+                    <option>⭐</option>
+                    <option>🎓</option>
+                    <option>🎮</option>
+                  </select>
+                </div>
+
+                <div className="wa-form-group">
+                  <label>Community Name *</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g. Acme Corporation / Marketing Guild"
+                    value={communityName}
+                    onChange={(e) => setCommunityName(e.target.value)}
+                  />
+                </div>
+              </div>
+
+              <div className="wa-form-group">
+                <label>Community Description</label>
+                <textarea
+                  rows="3"
+                  placeholder="Explain the purpose of this community and its groups..."
+                  value={communityDesc}
+                  onChange={(e) => setCommunityDesc(e.target.value)}
+                />
+              </div>
+
+              <div className="wa-modal-footer" style={{ margin: "10px -24px -20px" }}>
+                <button type="button" className="wa-btn-secondary" onClick={() => setActiveTab("explore")}>Back</button>
+                <button type="submit" className="wa-btn-primary">✓ Create Community</button>
+              </div>
+            </form>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── 4. LISTS MODAL ────────────────────────────────────────────────────────────
+export function WhatsAppListsModal({ open, onClose, activeFilter, onSelectFilter }) {
+  const [lists, setLists] = useState(() => {
+    try {
+      const saved = localStorage.getItem("rbtchatCustomLists");
+      return saved ? JSON.parse(saved) : [
+        { id: "all", name: "All Chats", icon: "💬", count: "Default" },
+        { id: "unread", name: "Unread", icon: "🔵", count: "Filter" },
+        { id: "favorites", name: "Favorites / VIP", icon: "⭐", count: "Filter" },
+        { id: "groups", name: "Groups", icon: "👥", count: "Filter" },
+        { id: "work", name: "Work & Projects", icon: "💼", count: "Custom" },
+        { id: "family", name: "Family & Friends", icon: "🏡", count: "Custom" },
+      ];
+    } catch {
+      return [];
+    }
+  });
+  const [newListName, setNewListName] = useState("");
+  const [newListIcon, setNewListIcon] = useState("🔥");
+
+  useEffect(() => {
+    localStorage.setItem("rbtchatCustomLists", JSON.stringify(lists));
+  }, [lists]);
+
+  if (!open) return null;
+
+  const handleAddList = (e) => {
+    e.preventDefault();
+    if (!newListName.trim()) return;
+
+    const item = {
+      id: "list-" + Date.now(),
+      name: newListName.trim(),
+      icon: newListIcon || "📋",
+      count: "Custom",
+    };
+
+    setLists([...lists, item]);
+    setNewListName("");
+  };
+
+  const handleDeleteList = (id) => {
+    setLists(lists.filter((l) => l.id !== id));
+  };
+
+  return (
+    <div className="wa-modal-overlay" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="wa-modal-card">
+        <div className="wa-modal-header">
+          <div>
+            <h3>📋 WhatsApp Lists</h3>
+            <p>Organize chats and quickly filter contacts with custom lists.</p>
+          </div>
+          <button type="button" className="wa-close-btn" onClick={onClose}>✕</button>
+        </div>
+
+        <div className="wa-modal-body">
+          <div className="wa-lists-grid">
+            {lists.map((l) => (
+              <div key={l.id} className="wa-list-row">
+                <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                  <span style={{ fontSize: 18 }}>{l.icon}</span>
+                  <div>
+                    <strong style={{ fontSize: 14 }}>{l.name}</strong>
+                  </div>
+                </div>
+                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                  <span className="wa-list-badge">{l.count}</span>
+                  <button
+                    type="button"
+                    className="wa-btn-primary"
+                    style={{ padding: "5px 10px", fontSize: 12 }}
+                    onClick={() => {
+                      onSelectFilter?.(l.id);
+                      onClose();
+                    }}
+                  >
+                    Apply Filter
+                  </button>
+                  {l.count === "Custom" && (
+                    <button
+                      type="button"
+                      style={{ background: "none", border: "none", color: "#f87171", cursor: "pointer", padding: 4 }}
+                      onClick={() => handleDeleteList(l.id)}
+                      title="Delete List"
+                    >
+                      ✕
+                    </button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <form onSubmit={handleAddList} style={{ marginTop: 10, padding: 14, background: "var(--app-panel-muted)", borderRadius: 12, border: "1px solid var(--app-border)" }}>
+            <strong style={{ display: "block", marginBottom: 8, fontSize: 13 }}>+ Create New Chat List</strong>
+            <div style={{ display: "flex", gap: 8 }}>
+              <select value={newListIcon} onChange={(e) => setNewListIcon(e.target.value)} style={{ width: 60, padding: 8, borderRadius: 8, background: "var(--app-surface)", color: "#fff", border: "1px solid var(--app-border)" }}>
+                <option>🔥</option>
+                <option>⚡</option>
+                <option>🎯</option>
+                <option>💎</option>
+                <option>💼</option>
+                <option>🏡</option>
+              </select>
+              <input
+                type="text"
+                required
+                placeholder="List name (e.g. VIP Clients, High Priority)"
+                value={newListName}
+                onChange={(e) => setNewListName(e.target.value)}
+                style={{ flex: 1, padding: "8px 12px", borderRadius: 8, background: "var(--app-surface)", color: "#fff", border: "1px solid var(--app-border)" }}
+              />
+              <button type="submit" className="wa-btn-primary" style={{ padding: "8px 14px", fontSize: 13 }}>Add</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── 5. LINKED DEVICES MODAL ───────────────────────────────────────────────────
+export function WhatsAppLinkedDevicesModal({ open, onClose }) {
+  const [showScanner, setShowScanner] = useState(false);
+  const [devices, setDevices] = useState([
+    {
+      id: "dev-1",
+      name: "Windows 11 (Brave Browser)",
+      icon: "💻",
+      location: "Active Now • Current Session",
+      active: true,
+    },
+    {
+      id: "dev-2",
+      name: "iPhone 15 Pro (iOS)",
+      icon: "📱",
+      location: "New Delhi, India • Last active 2 hours ago",
+      active: false,
+    },
+    {
+      id: "dev-3",
+      name: "MacBook Air M2 (macOS)",
+      icon: "💻",
+      location: "Bengaluru, India • Last active yesterday at 6:40 PM",
+      active: false,
+    },
+  ]);
+
+  if (!open) return null;
+
+  const handleLogoutDevice = (id) => {
+    setDevices(devices.filter((d) => d.id !== id));
+  };
+
+  const handleLogoutAll = () => {
+    setDevices([devices[0]]); // keep current
+  };
+
+  return (
+    <div className="wa-modal-overlay" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="wa-modal-card">
+        <div className="wa-modal-header">
+          <div>
+            <h3>💻 Linked Devices</h3>
+            <p>Manage devices linked to your RBTChat account</p>
+          </div>
+          <button type="button" className="wa-close-btn" onClick={onClose}>✕</button>
+        </div>
+
+        <div className="wa-modal-body">
+          <div className="wa-devices-header-card">
+            <span className="wa-devices-icon-large">📱💻</span>
+            <div>
+              <strong style={{ fontSize: 15, display: "block" }}>Use RBTChat on other devices</strong>
+              <p style={{ margin: "4px 0 10px", fontSize: 12, color: "var(--app-text-muted)" }}>
+                🛡️ Your personal messages and calls are end-to-end encrypted across all linked devices.
+              </p>
+            </div>
+            <button
+              type="button"
+              className="wa-btn-primary"
+              onClick={() => setShowScanner(!showScanner)}
+            >
+              {showScanner ? "Hide Scanner" : "🔗 Link a Device"}
+            </button>
+          </div>
+
+          {showScanner && (
+            <div style={{ textAlign: "center", padding: "16px 10px", background: "var(--app-panel-muted)", borderRadius: 14, border: "1px solid var(--app-border)" }}>
+              <div className="wa-qr-box">
+                <div className="wa-qr-laser" />
+                <svg viewBox="0 0 140 140" width="130" height="130">
+                  <rect width="140" height="140" fill="#ffffff" />
+                  {/* Mock QR Matrix */}
+                  <rect x="10" y="10" width="35" height="35" fill="#000000" />
+                  <rect x="15" y="15" width="25" height="25" fill="#ffffff" />
+                  <rect x="20" y="20" width="15" height="15" fill="#000000" />
+
+                  <rect x="95" y="10" width="35" height="35" fill="#000000" />
+                  <rect x="100" y="15" width="25" height="25" fill="#ffffff" />
+                  <rect x="105" y="20" width="15" height="15" fill="#000000" />
+
+                  <rect x="10" y="95" width="35" height="35" fill="#000000" />
+                  <rect x="15" y="100" width="25" height="25" fill="#ffffff" />
+                  <rect x="20" y="105" width="15" height="15" fill="#000000" />
+
+                  <circle cx="70" cy="70" r="14" fill="#6366f1" />
+                  <text x="70" y="74" textAnchor="middle" fill="#fff" fontSize="10" fontWeight="bold">RBT</text>
+                </svg>
+              </div>
+              <p style={{ margin: "8px 0 0", fontSize: 13, color: "var(--app-text)", fontWeight: 600 }}>
+                Scan this QR code with your mobile camera to instantly link this device.
+              </p>
+            </div>
+          )}
+
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 4 }}>
+            <strong style={{ fontSize: 13, color: "var(--app-text-muted)", textTransform: "uppercase", letterSpacing: "0.05em" }}>
+              Device Status & Sessions ({devices.length})
+            </strong>
+            {devices.length > 1 && (
+              <button
+                type="button"
+                style={{ background: "none", border: "none", color: "#f87171", cursor: "pointer", fontSize: 12, fontWeight: 600 }}
+                onClick={handleLogoutAll}
+              >
+                Log Out All Other Devices
+              </button>
+            )}
+          </div>
+
+          <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+            {devices.map((d) => (
+              <div key={d.id} className="wa-device-item">
+                <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+                  <span style={{ fontSize: 24 }}>{d.icon}</span>
+                  <div className="wa-device-meta">
+                    <strong>
+                      {d.name}
+                      {d.active && <span className="wa-active-badge">● Active Now</span>}
+                    </strong>
+                    <p>{d.location}</p>
+                  </div>
+                </div>
+
+                {!d.active && (
+                  <button
+                    type="button"
+                    className="wa-btn-secondary"
+                    style={{ padding: "6px 12px", fontSize: 12 }}
+                    onClick={() => handleLogoutDevice(d.id)}
+                  >
+                    Log Out
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── 6. STARRED MESSAGES MODAL ─────────────────────────────────────────────────
+export function WhatsAppStarredModal({ open, onClose, starredMessages = [], onUnstarMessage, onJumpToChat }) {
+  const [search, setSearch] = useState("");
+
+  if (!open) return null;
+
+  const filtered = starredMessages.filter((m) =>
+    (m.text || "").toLowerCase().includes(search.toLowerCase()) ||
+    (m.senderName || "").toLowerCase().includes(search.toLowerCase())
+  );
+
+  return (
+    <div className="wa-modal-overlay" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="wa-modal-card large">
+        <div className="wa-modal-header">
+          <div>
+            <h3>⭐ Starred Messages</h3>
+            <p>Browse all your bookmarked and starred conversation messages</p>
+          </div>
+          <button type="button" className="wa-close-btn" onClick={onClose}>✕</button>
+        </div>
+
+        <div className="wa-modal-body">
+          {starredMessages.length > 0 && (
+            <input
+              type="text"
+              placeholder="🔍 Search starred messages..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              style={{ padding: "8px 14px", borderRadius: 10, background: "var(--app-panel-muted)", border: "1px solid var(--app-border)", color: "#fff", outline: "none" }}
+            />
+          )}
+
+          {starredMessages.length === 0 ? (
+            <div style={{ textAlign: "center", padding: "40px 20px", color: "var(--app-text-muted)" }}>
+              <span style={{ fontSize: 44, display: "block", marginBottom: 10 }}>⭐</span>
+              <strong style={{ fontSize: 16, color: "var(--app-text)", display: "block" }}>No starred messages</strong>
+              <p style={{ margin: "6px auto 0", maxWidth: 360, fontSize: 13 }}>
+                Hover over any message in direct or group chats and click the star icon to bookmark key information here.
+              </p>
+            </div>
+          ) : filtered.length === 0 ? (
+            <div style={{ textAlign: "center", padding: "30px 20px", color: "var(--app-text-muted)", fontSize: 13 }}>
+              No starred messages match your search query.
+            </div>
+          ) : (
+            <div className="wa-starred-list">
+              {filtered.map((m) => (
+                <div key={m._id || m.id} className="wa-starred-card">
+                  <div className="wa-starred-header">
+                    <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                      <strong style={{ color: "var(--app-text)" }}>{m.senderName || "Contact"}</strong>
+                      <span>• in {m.chatTitle || "Chat"}</span>
+                    </div>
+                    <span>{m.timestamp || "Recently"}</span>
+                  </div>
+
+                  <div className="wa-starred-body">
+                    {m.text || "[Media attachment]"}
+                  </div>
+
+                  <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 4 }}>
+                    <button
+                      type="button"
+                      className="wa-btn-secondary"
+                      style={{ padding: "5px 10px", fontSize: 12 }}
+                      onClick={() => onUnstarMessage?.(m._id || m.id)}
+                    >
+                      ⭐ Unstar
+                    </button>
+                    {onJumpToChat && (
+                      <button
+                        type="button"
+                        className="wa-btn-primary"
+                        style={{ padding: "5px 12px", fontSize: 12 }}
+                        onClick={() => {
+                          onJumpToChat(m);
+                          onClose();
+                        }}
+                      >
+                        Go to Chat ➔
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── 7. CHANNELS MODAL ─────────────────────────────────────────────────────────
+export function WhatsAppChannelsModal({ open, onClose }) {
+  const [activeTab, setActiveTab] = useState("explore");
+  const [channels, setChannels] = useState(() => {
+    try {
+      const saved = localStorage.getItem("rbtchatChannels");
+      return saved ? JSON.parse(saved) : [
+        {
+          id: "ch-1",
+          name: "RBTChat Official Announcements",
+          handle: "@rbtchat",
+          icon: "🔔",
+          verified: true,
+          followers: 142800,
+          following: true,
+          description: "Official releases, new features, and platform status alerts.",
+          latestPost: "🚀 Version 2.4 is live with WhatsApp-style Communities, Lists, and Channels!",
+          postTime: "2 hours ago",
+        },
+        {
+          id: "ch-2",
+          name: "Tech & AI Daily Digest",
+          handle: "@tech_ai",
+          icon: "💡",
+          verified: true,
+          followers: 89400,
+          following: false,
+          description: "Curated updates from the frontiers of generative AI, agents, and cloud computing.",
+          latestPost: "Open-source LLMs reach new speed milestones with quantization advancements.",
+          postTime: "5 hours ago",
+        },
+        {
+          id: "ch-3",
+          name: "Design Systems & UI Inspiration",
+          handle: "@design_systems",
+          icon: "🎨",
+          verified: true,
+          followers: 65200,
+          following: true,
+          description: "Daily UI/UX showcases, micro-interactions, and Figma design tokens.",
+          latestPost: "New dark mode glassmorphism token kits released for desktop workspaces.",
+          postTime: "Yesterday",
+        },
+        {
+          id: "ch-4",
+          name: "Global Market & Crypto Pulse",
+          handle: "@market_pulse",
+          icon: "📈",
+          verified: false,
+          followers: 43100,
+          following: false,
+          description: "Real-time market briefings, index trends, and economic indicators.",
+          latestPost: "Global indices hold strong momentum with tech stocks leading the rally.",
+          postTime: "Yesterday",
+        },
+      ];
+    } catch {
+      return [];
+    }
+  });
+
+  const [newChannelName, setNewChannelName] = useState("");
+  const [newChannelHandle, setNewChannelHandle] = useState("");
+  const [newChannelDesc, setNewChannelDesc] = useState("");
+  const [newChannelEmoji, setNewChannelEmoji] = useState("📣");
+
+  useEffect(() => {
+    localStorage.setItem("rbtchatChannels", JSON.stringify(channels));
+  }, [channels]);
+
+  if (!open) return null;
+
+  const toggleFollow = (id) => {
+    setChannels(
+      channels.map((c) =>
+        c.id === id
+          ? {
+              ...c,
+              following: !c.following,
+              followers: c.following ? c.followers - 1 : c.followers + 1,
+            }
+          : c
+      )
+    );
+  };
+
+  const handleCreateChannel = (e) => {
+    e.preventDefault();
+    if (!newChannelName.trim()) return;
+
+    const ch = {
+      id: "ch-" + Date.now(),
+      name: newChannelName.trim(),
+      handle: "@" + (newChannelHandle.trim().replace(/^@/, "") || newChannelName.trim().toLowerCase().replace(/\s+/g, "_")),
+      icon: newChannelEmoji || "📣",
+      verified: false,
+      followers: 1,
+      following: true,
+      description: newChannelDesc.trim() || "Broadcast channel for sharing updates.",
+      latestPost: "Welcome to my new broadcast channel! Stay tuned for updates.",
+      postTime: "Just now",
+    };
+
+    setChannels([ch, ...channels]);
+    setNewChannelName("");
+    setNewChannelHandle("");
+    setNewChannelDesc("");
+    setActiveTab("explore");
+  };
+
+  return (
+    <div className="wa-modal-overlay" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="wa-modal-card large">
+        <div className="wa-modal-header">
+          <div>
+            <h3>📣 WhatsApp Channels</h3>
+            <p>Follow topics you care about with one-way broadcast updates</p>
+          </div>
+          <button type="button" className="wa-close-btn" onClick={onClose}>✕</button>
+        </div>
+
+        <div className="wa-modal-body">
+          <div className="wa-tab-nav">
+            <button
+              type="button"
+              className={`wa-tab-btn ${activeTab === "explore" ? "active" : ""}`}
+              onClick={() => setActiveTab("explore")}
+            >
+              Explore Channels ({channels.length})
+            </button>
+            <button
+              type="button"
+              className={`wa-tab-btn ${activeTab === "create" ? "active" : ""}`}
+              onClick={() => setActiveTab("create")}
+            >
+              + Create Channel
+            </button>
+          </div>
+
+          {activeTab === "explore" ? (
+            <div className="wa-channels-grid">
+              {channels.map((ch) => (
+                <div key={ch.id} className="wa-channel-card">
+                  <div className="wa-channel-info">
+                    <div className="wa-channel-icon">{ch.icon}</div>
+                    <div className="wa-channel-text">
+                      <strong>
+                        {ch.name}
+                        {ch.verified && <span className="wa-verified-badge" title="Verified Channel">☑</span>}
+                      </strong>
+                      <p>{ch.handle} • {ch.followers.toLocaleString()} followers</p>
+                      <div style={{ marginTop: 6, fontSize: 13, color: "var(--app-text-secondary)", background: "var(--app-surface)", padding: "6px 10px", borderRadius: 8, borderLeft: "3px solid #6366f1" }}>
+                        "{ch.latestPost}" <span style={{ fontSize: 11, color: "var(--app-text-muted)" }}>• {ch.postTime}</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    className={ch.following ? "wa-btn-secondary" : "wa-btn-primary"}
+                    style={{ padding: "8px 16px", fontSize: 13 }}
+                    onClick={() => toggleFollow(ch.id)}
+                  >
+                    {ch.following ? "Following ✓" : "+ Follow"}
+                  </button>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <form onSubmit={handleCreateChannel} style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+              <div style={{ display: "grid", gridTemplateColumns: "80px 1fr", gap: 12 }}>
+                <div className="wa-form-group">
+                  <label>Icon</label>
+                  <select value={newChannelEmoji} onChange={(e) => setNewChannelEmoji(e.target.value)}>
+                    <option>📣</option>
+                    <option>🔔</option>
+                    <option>💡</option>
+                    <option>🚀</option>
+                    <option>🎮</option>
+                    <option>⚡</option>
+                  </select>
+                </div>
+
+                <div className="wa-form-group">
+                  <label>Channel Name *</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g. Acme Tech Insights"
+                    value={newChannelName}
+                    onChange={(e) => setNewChannelName(e.target.value)}
+                  />
+                </div>
+              </div>
+
+              <div className="wa-form-group">
+                <label>Channel Handle (@username)</label>
+                <input
+                  type="text"
+                  placeholder="@your_channel_handle"
+                  value={newChannelHandle}
+                  onChange={(e) => setNewChannelHandle(e.target.value)}
+                />
+              </div>
+
+              <div className="wa-form-group">
+                <label>Description</label>
+                <textarea
+                  rows="3"
+                  placeholder="Describe what updates your subscribers will receive..."
+                  value={newChannelDesc}
+                  onChange={(e) => setNewChannelDesc(e.target.value)}
+                />
+              </div>
+
+              <div className="wa-modal-footer" style={{ margin: "10px -24px -20px" }}>
+                <button type="button" className="wa-btn-secondary" onClick={() => setActiveTab("explore")}>Back</button>
+                <button type="submit" className="wa-btn-primary">✓ Create Channel</button>
+              </div>
+            </form>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -2,18 +2,32 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import api, { getActiveServerOrigin } from "../api";
 import useWebRTCCall from "../hooks/useWebRTCCall";
 import CallOverlay from "./CallOverlay";
-import
-
-{
-  emojiCategories,
-  gifOptions,
-  gifOptionsById,
-  stickerOptions,
-  stickerOptionsById,
-} 
-
-from "./chatComposerAssets";
+import { emojiCategories, gifOptions, gifOptionsById, stickerOptions, stickerOptionsById } from "./chatComposerAssets";
+import { getWallpaperById, getWallpaperStyle } from "./chatWallpapers";
+import { useAppBranding } from "../utils/branding";
+import {
+  WhatsAppAdvertiseModal,
+  WhatsAppNewGroupModal,
+  WhatsAppCommunitiesModal,
+  WhatsAppListsModal,
+  WhatsAppLinkedDevicesModal,
+  WhatsAppStarredModal,
+  WhatsAppChannelsModal,
+} from "./WhatsAppFeatures";
 import "./Chat.css";
+
+const loadSavedWallpaper = () => {
+  try {
+    const raw = localStorage.getItem("rbtchatPreferences");
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed?.chats?.wallpaper) {
+        return parsed.chats.wallpaper;
+      }
+    }
+  } catch (e) {}
+  return "Default Grid";
+};
 
 function PhoneCallIcon() {
   return (
@@ -223,10 +237,149 @@ function GifMessageCard({ asset }) {
   );
 }
 
-function Chat({ currentUser, socket }) {
+function Chat({ currentUser, socket, onNavigate }) {
+  const branding = useAppBranding();
+  const [wallpaperName, setWallpaperName] = useState(loadSavedWallpaper);
+  const [currentTheme, setCurrentTheme] = useState(() => {
+    if (typeof document !== "undefined") {
+      return document.documentElement.getAttribute("data-theme") || "dark";
+    }
+    return "dark";
+  });
   const [users, setUsers] = useState([]);
   const [selectedUser, setSelectedUser] = useState(null);
   const [search, setSearch] = useState("");
+
+  // WhatsApp 3-Dots Feature States
+  const [activeWaModal, setActiveWaModal] = useState(null); // "advertise" | "newGroup" | "communities" | "lists" | "linkedDevices" | "starred" | "channels" | null
+  const [activeListFilter, setActiveListFilter] = useState("all");
+  const [starredMessageIds, setStarredMessageIds] = useState(() => {
+    try {
+      const saved = localStorage.getItem("rbtchatStarredMessageIds");
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [starredMessagesStore, setStarredMessagesStore] = useState(() => {
+    try {
+      const saved = localStorage.getItem("rbtchatStarredMessagesList");
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  useEffect(() => {
+    localStorage.setItem("rbtchatStarredMessageIds", JSON.stringify(starredMessageIds));
+  }, [starredMessageIds]);
+
+  useEffect(() => {
+    localStorage.setItem("rbtchatStarredMessagesList", JSON.stringify(starredMessagesStore));
+  }, [starredMessagesStore]);
+
+  const toggleStarMessage = (chatMsg) => {
+    const msgId = chatMsg._id || chatMsg.id;
+    if (!msgId) return;
+
+    if (starredMessageIds.includes(msgId)) {
+      setStarredMessageIds((ids) => ids.filter((id) => id !== msgId));
+      setStarredMessagesStore((list) => list.filter((m) => (m._id || m.id) !== msgId));
+    } else {
+      const chatTitle = conversationMode === "group" ? (selectedGroup?.name || "Group") : (selectedUser?.name || "Direct Chat");
+      const senderName = (chatMsg.sender?._id === currentUser?._id || chatMsg.sender === currentUser?._id)
+        ? "You"
+        : (conversationMode === "group" ? (chatMsg.sender?.name || "Member") : (selectedUser?.name || "Contact"));
+
+      const starItem = {
+        _id: msgId,
+        id: msgId,
+        text: chatMsg.text || (chatMsg.mediaUrl ? `[${chatMsg.type || "Media"}]` : "Message"),
+        senderName,
+        chatTitle,
+        timestamp: new Date(chatMsg.createdAt || Date.now()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        isGroup: conversationMode === "group",
+        groupId: selectedGroup?._id,
+        userId: selectedUser?._id,
+      };
+
+      setStarredMessageIds((ids) => [...ids, msgId]);
+      setStarredMessagesStore((list) => [starItem, ...list]);
+    }
+  };
+
+  const handleCreateGroupFromModal = async ({ name, description, members }) => {
+    const response = await api.post("/groups", {
+      name,
+      members,
+    });
+    setGroups((currentGroups) => [response.data.group, ...currentGroups]);
+    setSelectedGroup(response.data.group);
+    setSelectedUser(null);
+    setConversationMode("group");
+  };
+
+  const handleJumpToStarredChat = (starredItem) => {
+    if (starredItem.isGroup && starredItem.groupId) {
+      const foundGrp = groups.find((g) => g._id === starredItem.groupId);
+      if (foundGrp) {
+        setSelectedGroup(foundGrp);
+        setSelectedUser(null);
+        setConversationMode("group");
+      }
+    } else if (starredItem.userId) {
+      const foundUser = users.find((u) => u._id === starredItem.userId);
+      if (foundUser) {
+        setSelectedUser(foundUser);
+        setSelectedGroup(null);
+        setConversationMode("direct");
+      }
+    }
+  };
+
+  useEffect(() => {
+    const handleWallpaperChange = (event) => {
+      if (event?.detail) {
+        setWallpaperName(event.detail);
+      } else {
+        setWallpaperName(loadSavedWallpaper());
+      }
+    };
+
+    const updateTheme = () => {
+      if (typeof document !== "undefined") {
+        setCurrentTheme(document.documentElement.getAttribute("data-theme") || "dark");
+      }
+    };
+
+    updateTheme();
+
+    const observer = new MutationObserver(updateTheme);
+    if (typeof document !== "undefined") {
+      observer.observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ["data-theme"],
+      });
+    }
+
+    window.addEventListener("rbtchat-wallpaper-changed", handleWallpaperChange);
+    window.addEventListener("rbtchat-settings-updated", handleWallpaperChange);
+    window.addEventListener("rbtchat-theme-changed", updateTheme);
+    window.addEventListener("storage", handleWallpaperChange);
+
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("rbtchat-wallpaper-changed", handleWallpaperChange);
+      window.removeEventListener("rbtchat-settings-updated", handleWallpaperChange);
+      window.removeEventListener("rbtchat-theme-changed", updateTheme);
+      window.removeEventListener("storage", handleWallpaperChange);
+    };
+  }, []);
+
+  const activeWallpaperStyle = useMemo(
+    () => getWallpaperStyle(wallpaperName, currentTheme),
+    [wallpaperName, currentTheme]
+  );
   const [sessionId, setSessionId] = useState(null);
   const [sessionStarted, setSessionStarted] = useState(false);
   const [message, setMessage] = useState("");
@@ -262,6 +415,7 @@ function Chat({ currentUser, socket }) {
   const [userPatterns, setUserPatterns] = useState(null);
   const [contextualInsight, setContextualInsight] = useState(null);
   const messagesEndRef = useRef(null);
+  const messagesContainerRef = useRef(null);
   const attachWrapperRef = useRef(null);
   const composerHubWrapperRef = useRef(null);
   const messageInputRef = useRef(null);
@@ -496,7 +650,9 @@ function Chat({ currentUser, socket }) {
   }, [conversationMode, selectedUser, selectedGroup]);
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    if (messagesContainerRef.current) {
+      messagesContainerRef.current.scrollTop = messagesContainerRef.current.scrollHeight;
+    }
   }, [messages]);
 
   useEffect(() => {
@@ -1078,9 +1234,11 @@ function Chat({ currentUser, socket }) {
     <div className="chat-container">
       <aside className="sidebar">
         <header className="brand-header">
-          <div className="brand-logo">RC</div>
+          <div className="brand-logo">
+            <img src={branding.logoUrl || "/logo.png"} alt={branding.appName || "RBTChat"} style={{ width: "100%", height: "100%", borderRadius: "inherit", objectFit: "cover" }} />
+          </div>
           <div className="brand-details">
-            <h1>RBTChat</h1>
+            <h1>{branding.appName || "RBTChat"}</h1>
             <p>{currentUser.name}</p>
           </div>
         </header>
@@ -1110,26 +1268,81 @@ function Chat({ currentUser, socket }) {
       </button>
 
       <div className={`sidebar-more-menu ${showMoreMenu ? "open" : ""}`}>
-        <button type="button" onClick={() => setShowMoreMenu(false)}>
-          Advertise
+        <button
+          type="button"
+          onClick={() => {
+            setShowMoreMenu(false);
+            setActiveWaModal("advertise");
+          }}
+        >
+          📢 Advertise
         </button>
-        <button type="button" onClick={() => setShowMoreMenu(false)}>
-          New Group
+        <button
+          type="button"
+          onClick={() => {
+            setShowMoreMenu(false);
+            setActiveWaModal("newGroup");
+          }}
+        >
+          👥 New Group
         </button>
-        <button type="button" onClick={() => setShowMoreMenu(false)}>
-          Communities
+        <button
+          type="button"
+          onClick={() => {
+            setShowMoreMenu(false);
+            setActiveWaModal("communities");
+          }}
+        >
+          🌐 Communities
         </button>
-        <button type="button" onClick={() => setShowMoreMenu(false)}>
-          Lists
+        <button
+          type="button"
+          onClick={() => {
+            setShowMoreMenu(false);
+            setActiveWaModal("lists");
+          }}
+        >
+          📋 Lists
         </button>
-        <button type="button" onClick={() => setShowMoreMenu(false)}>
-          Linked Devices
+        <button
+          type="button"
+          onClick={() => {
+            setShowMoreMenu(false);
+            setActiveWaModal("linkedDevices");
+          }}
+        >
+          💻 Linked Devices
         </button>
-        <button type="button" onClick={() => setShowMoreMenu(false)}>
-          Starred
+        <button
+          type="button"
+          onClick={() => {
+            setShowMoreMenu(false);
+            setActiveWaModal("starred");
+          }}
+        >
+          ⭐ Starred
         </button>
-        <button type="button" onClick={() => setShowMoreMenu(false)}>
-          Settings
+        <button
+          type="button"
+          onClick={() => {
+            setShowMoreMenu(false);
+            if (typeof onNavigate === "function") {
+              onNavigate("settings");
+            } else {
+              window.dispatchEvent(new CustomEvent("rbtchat-navigate-settings"));
+            }
+          }}
+        >
+          ⚙️ Settings
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setShowMoreMenu(false);
+            setActiveWaModal("channels");
+          }}
+        >
+          📣 Channels
         </button>
       </div>
     </div>
@@ -1388,14 +1601,16 @@ function Chat({ currentUser, socket }) {
                 </div>
               )}
 
-              <section className="messages">
+              <section className="messages" ref={messagesContainerRef} style={activeWallpaperStyle}>
                 <div className="encryption-notice">Group messages are synced for everyone in the group.</div>
                 {error && <p className="chat-request-error">{error}</p>}
                 {isLoadingMessages ? (
                   <div className="chat-loading">Loading group conversation...</div>
                 ) : messages.length === 0 ? (
                   <div className="empty-chat">
-                    <div className="empty-chat-logo">RC</div>
+                    <div className="empty-chat-logo">
+                      <img src={branding.logoUrl || "/logo.png"} alt={branding.appName || "RBTChat"} style={{ width: "100%", height: "100%", borderRadius: "inherit", objectFit: "cover" }} />
+                    </div>
                     <h2>Start the group chat</h2>
                     <p>Send a message to {selectedGroup.name}.</p>
                   </div>
@@ -1415,9 +1630,52 @@ function Chat({ currentUser, socket }) {
                           )}
                           <div className="message-meta">
                             <div className="message-time">
+                              {starredMessageIds.includes(chatMessage._id) && <span style={{ marginRight: 4 }}>⭐</span>}
                               {formatTime(chatMessage.createdAt)}
                               {isMine && <span>{chatMessage.read ? "✓✓" : "✓"}</span>}
                             </div>
+                            {!isDeleted && (
+                              <div className="message-actions">
+                                <button
+                                  type="button"
+                                  className="message-action-button"
+                                  onClick={() =>
+                                    setActiveDeleteMenuId((currentId) =>
+                                      currentId === chatMessage._id ? null : chatMessage._id
+                                    )
+                                  }
+                                >
+                                  ⋯
+                                </button>
+                                {activeDeleteMenuId === chatMessage._id && (
+                                  <div className="delete-menu">
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        toggleStarMessage(chatMessage);
+                                        setActiveDeleteMenuId(null);
+                                      }}
+                                    >
+                                      {starredMessageIds.includes(chatMessage._id) ? "★ Unstar message" : "⭐ Star message"}
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleDeleteMessage(chatMessage, "me")}
+                                    >
+                                      Delete for me
+                                    </button>
+                                    {isMine && (
+                                      <button
+                                        type="button"
+                                        onClick={() => handleDeleteMessage(chatMessage, "all")}
+                                      >
+                                        Delete for everyone
+                                      </button>
+                                    )}
+                                  </div>
+                                )}
+                              </div>
+                            )}
                           </div>
                         </div>
                       </div>
@@ -1463,9 +1721,11 @@ function Chat({ currentUser, socket }) {
               </footer>
             </>
           ) : (
-            <div className="welcome-screen">
-              <div className="welcome-logo">RC</div>
-              <h1>RBTChat</h1>
+            <div className="welcome-screen" style={activeWallpaperStyle}>
+              <div className="welcome-logo">
+                <img src={branding.logoUrl || "/logo.png"} alt={branding.appName || "RBTChat"} style={{ width: "100%", height: "100%", borderRadius: "inherit", objectFit: "cover" }} />
+              </div>
+              <h1>{branding.appName || "RBTChat"}</h1>
               <p>Select a group to begin chatting.</p>
             </div>
           )
@@ -1515,7 +1775,7 @@ function Chat({ currentUser, socket }) {
               </div>
             </header>
 
-            <section className="messages">
+            <section className="messages" ref={messagesContainerRef} style={activeWallpaperStyle}>
               <div className="encryption-notice">
                 Messages are stored securely in RBTChat
               </div>
@@ -1526,7 +1786,9 @@ function Chat({ currentUser, socket }) {
                 <div className="chat-loading">Loading conversation...</div>
               ) : messages.length === 0 ? (
                 <div className="empty-chat">
-                  <div className="empty-chat-logo">RC</div>
+                  <div className="empty-chat-logo">
+                    <img src={branding.logoUrl || "/logo.png"} alt={branding.appName || "RBTChat"} style={{ width: "100%", height: "100%", borderRadius: "inherit", objectFit: "cover" }} />
+                  </div>
                   <h2>Start a conversation</h2>
                   <p>Send your first message to {selectedUser.name}.</p>
                 </div>
@@ -1556,6 +1818,7 @@ function Chat({ currentUser, socket }) {
                         )}
                         <div className="message-meta">
                           <div className="message-time">
+                            {starredMessageIds.includes(chatMessage._id) && <span style={{ marginRight: 4 }}>⭐</span>}
                             {formatTime(chatMessage.createdAt)}
                             {isMine && <span>{chatMessage.read ? "✓✓" : "✓"}</span>}
                           </div>
@@ -1574,6 +1837,15 @@ function Chat({ currentUser, socket }) {
                               </button>
                               {activeDeleteMenuId === chatMessage._id && (
                                 <div className="delete-menu">
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      toggleStarMessage(chatMessage);
+                                      setActiveDeleteMenuId(null);
+                                    }}
+                                  >
+                                    {starredMessageIds.includes(chatMessage._id) ? "★ Unstar message" : "⭐ Star message"}
+                                  </button>
                                   <button
                                     type="button"
                                     onClick={() => handleDeleteMessage(chatMessage, "me")}
@@ -1863,15 +2135,74 @@ function Chat({ currentUser, socket }) {
             </footer>
           </>
         ) : (
-          <div className="welcome-screen">
-            <div className="welcome-logo">RC</div>
-            <h1>RBTChat</h1>
+          <div className="welcome-screen" style={activeWallpaperStyle}>
+            <div className="welcome-logo">
+              <img src={branding.logoUrl || "/logo.png"} alt={branding.appName || "RBTChat"} style={{ width: "100%", height: "100%", borderRadius: "inherit", objectFit: "cover" }} />
+            </div>
+            <h1>{branding.appName || "RBTChat"}</h1>
             <p>Select a person to begin chatting.</p>
           </div>
         )}
       </main>
 
       <CallOverlay call={call} getInitials={getInitials} />
+
+      {/* ── WHATSAPP 3-DOTS FEATURE MODALS ────────────────────────────── */}
+      <WhatsAppAdvertiseModal
+        open={activeWaModal === "advertise"}
+        onClose={() => setActiveWaModal(null)}
+        currentUser={currentUser}
+      />
+
+      <WhatsAppNewGroupModal
+        open={activeWaModal === "newGroup"}
+        onClose={() => setActiveWaModal(null)}
+        users={users}
+        onCreateGroup={handleCreateGroupFromModal}
+      />
+
+      <WhatsAppCommunitiesModal
+        open={activeWaModal === "communities"}
+        onClose={() => setActiveWaModal(null)}
+        onSelectGroup={(grp) => {
+          const found = groups.find((g) => g.name === grp.name || g._id === grp._id);
+          if (found) {
+            setSelectedGroup(found);
+            setSelectedUser(null);
+            setConversationMode("group");
+          } else {
+            handleCreateGroupFromModal({ name: grp.name, members: [] });
+          }
+        }}
+      />
+
+      <WhatsAppListsModal
+        open={activeWaModal === "lists"}
+        onClose={() => setActiveWaModal(null)}
+        activeFilter={activeListFilter}
+        onSelectFilter={(filterId) => setActiveListFilter(filterId)}
+      />
+
+      <WhatsAppLinkedDevicesModal
+        open={activeWaModal === "linkedDevices"}
+        onClose={() => setActiveWaModal(null)}
+      />
+
+      <WhatsAppStarredModal
+        open={activeWaModal === "starred"}
+        onClose={() => setActiveWaModal(null)}
+        starredMessages={starredMessagesStore}
+        onUnstarMessage={(msgId) => {
+          setStarredMessageIds((ids) => ids.filter((id) => id !== msgId));
+          setStarredMessagesStore((list) => list.filter((m) => (m._id || m.id) !== msgId));
+        }}
+        onJumpToChat={handleJumpToStarredChat}
+      />
+
+      <WhatsAppChannelsModal
+        open={activeWaModal === "channels"}
+        onClose={() => setActiveWaModal(null)}
+      />
     </div>
   );
 }

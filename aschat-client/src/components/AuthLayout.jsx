@@ -24,8 +24,7 @@ function AuthLayout({
       <header className="auth-header">
         <div className="auth-brand">
           <div className="auth-brand-mark">
-            <span />
-            <span />
+            <img src="/logo.png" alt="RBTChat" style={{ width: "100%", height: "100%", borderRadius: "inherit", objectFit: "cover" }} />
           </div>
           <div className="auth-brand-copy">
             <strong>RBTChat</strong>

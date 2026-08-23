@@ -1,6 +1,9 @@
 import { useEffect, useState, useRef } from "react";
 import AvatarViewer from "./AvatarViewer";
 import { getSettingsPageForSection } from "./settingsSections";
+import { CHAT_WALLPAPERS, getWallpaperById } from "./chatWallpapers";
+import { useRole } from "../context/RoleContext";
+import { useAppBranding, saveBranding, resetBranding, PRESET_LOGOS, DEFAULT_BRANDING } from "../utils/branding";
 import "./Settings.css";
 import { uploadAvatar, deleteAvatar, getActiveServerOrigin } from "../api";
 
@@ -230,11 +233,119 @@ function Settings({
   onLogout,
   onProfileSave,
 }) {
+  const { isAdmin } = useRole();
+  const branding = useAppBranding();
   const [preferences, setPreferences] = useState(loadPreferences);
   const [notice, setNotice] = useState("");
   const [profileForm, setProfileForm] = useState(() =>
     buildInitialProfileForm(currentUser, loadPreferences().profile)
   );
+
+  // Logo Customizer States (Admin only)
+  const [customLogoUrl, setCustomLogoUrl] = useState(branding.logoUrl || "/logo.png");
+  const [customAppName, setCustomAppName] = useState(branding.appName || "RBTChat");
+  const [customTagline, setCustomTagline] = useState(branding.tagline || "Administrator Workspace");
+  const [logoUploadError, setLogoUploadError] = useState("");
+  const logoFileInputRef = useRef(null);
+
+  // Change Password States (Profile section)
+  const [changePasswordModalOpen, setChangePasswordModalOpen] = useState(false);
+  const [passwordStep, setPasswordStep] = useState("request"); // "request" | "verify"
+  const [inputEmail, setInputEmail] = useState("");
+  const [passwordOtp, setPasswordOtp] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [showPasswordText, setShowPasswordText] = useState(false);
+  const [passwordLoading, setPasswordLoading] = useState(false);
+  const [passwordError, setPasswordError] = useState("");
+  const [passwordSuccess, setPasswordSuccess] = useState("");
+  const [otpSentNotice, setOtpSentNotice] = useState("");
+  const [resendCooldown, setResendCooldown] = useState(0);
+
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const timer = setInterval(() => {
+      setResendCooldown((prev) => prev - 1);
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [resendCooldown]);
+
+  const handleSendPasswordOtp = async () => {
+    setPasswordError("");
+    const trimmedEmail = inputEmail.trim().toLowerCase();
+    if (!trimmedEmail) {
+      setPasswordError("Please enter your registered email address.");
+      return;
+    }
+
+    setPasswordLoading(true);
+    try {
+      const res = await api.post("/users/change-password/send-otp", {
+        email: trimmedEmail,
+      });
+      if (res.data.success) {
+        setOtpSentNotice(res.data.message || `Verification code sent to ${trimmedEmail}`);
+        setPasswordStep("verify");
+        setResendCooldown(60);
+      }
+    } catch (err) {
+      setPasswordError(err.response?.data?.message || "Failed to send verification code. Please check the email entered.");
+    } finally {
+      setPasswordLoading(false);
+    }
+  };
+
+  const handleVerifyAndUpdatePassword = async (e) => {
+    e.preventDefault();
+    setPasswordError("");
+    setPasswordSuccess("");
+
+    if (!passwordOtp.trim() || passwordOtp.trim().length !== 6) {
+      setPasswordError("Please enter the complete 6-digit verification code.");
+      return;
+    }
+
+    if (!newPassword || newPassword.length < 6) {
+      setPasswordError("New password must be at least 6 characters long.");
+      return;
+    }
+
+    if (newPassword !== confirmPassword) {
+      setPasswordError("New password and confirm password do not match.");
+      return;
+    }
+
+    setPasswordLoading(true);
+    try {
+      const res = await api.post("/users/change-password/verify", {
+        otp: passwordOtp.trim(),
+        newPassword: newPassword,
+      });
+
+      if (res.data.success) {
+        setPasswordSuccess(res.data.message || "Password updated successfully!");
+        setNotice("Your password has been changed successfully!");
+        setTimeout(() => {
+          setChangePasswordModalOpen(false);
+          setPasswordStep("request");
+          setPasswordOtp("");
+          setNewPassword("");
+          setConfirmPassword("");
+          setPasswordSuccess("");
+        }, 1800);
+      }
+    } catch (err) {
+      setPasswordError(err.response?.data?.message || "Failed to update password. Please check your verification code.");
+    } finally {
+      setPasswordLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    setCustomLogoUrl(branding.logoUrl || "/logo.png");
+    setCustomAppName(branding.appName || "RBTChat");
+    setCustomTagline(branding.tagline || "Administrator Workspace");
+  }, [branding]);
 
   useEffect(() => {
     window.localStorage.setItem(
@@ -405,6 +516,11 @@ function Settings({
       description:
         "Pick the camera, microphone, and speakers used during calls.",
     },
+    logoCustomizer: {
+      title: "Logo Customizer",
+      description:
+        "White-label branding controls: customize app logo, name, and assets for third-party clients.",
+    },
   };
 
   const renderGeneral = () => (
@@ -489,11 +605,31 @@ function Settings({
             onClick={() => navigateToSection("appearance")}
           />
         </div>
+
+        {isAdmin && (
+          <div className="settings-group">
+            <h3>Administration & White-Label</h3>
+            <ActionRow
+              label="Logo Customizer"
+              description="Replace workspace brand logo and app title for third-party clients."
+              value={branding.appName || "RBTChat"}
+              onClick={() => navigateToSection("logoCustomizer")}
+            />
+          </div>
+        )}
       </section>
 
       <aside className="settings-card">
         <h3>Quick access</h3>
         <div className="settings-shortcuts">
+          {isAdmin && (
+            <ShortcutCard
+              badge="🎨"
+              title="Logo Customizer"
+              detail="White-label app logo & brand"
+              onClick={() => navigateToSection("logoCustomizer")}
+            />
+          )}
           <ShortcutCard
             badge="VV"
             title="Video & voice"
@@ -709,6 +845,39 @@ function Settings({
           Save changes
         </button>
       </div>
+
+      <div className="profile-security-card">
+        <div className="security-card-copy">
+          <h4>
+            <span>🔒</span> Account Password & Security
+          </h4>
+          <p>
+            Officially change your account password with email verification (OTP).
+          </p>
+        </div>
+
+        <button
+          type="button"
+          className="btn-change-password"
+          onClick={() => {
+            setPasswordError("");
+            setPasswordSuccess("");
+            setPasswordStep("request");
+            setInputEmail("");
+            setPasswordOtp("");
+            setNewPassword("");
+            setConfirmPassword("");
+            setChangePasswordModalOpen(true);
+          }}
+        >
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+            <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+          </svg>
+          Change Password
+        </button>
+      </div>
+
       <div style={{ marginTop: 18 }}>
         <h4>Install & Download</h4>
         <p style={{ marginTop: 6 }}>Install as an app or download a packaged PWA.</p>
@@ -909,11 +1078,62 @@ function Settings({
           label="Wallpaper"
           description="Set the default background used in your conversations."
           value={preferences.chats.wallpaper}
-          options={["Aurora dusk", "Muted slate", "Forest mist", "Warm sunrise"]}
-          onChange={(nextValue) =>
-            updateSection("chats", { wallpaper: nextValue })
-          }
+          options={CHAT_WALLPAPERS.map((w) => w.name)}
+          onChange={(nextValue) => {
+            updateSection("chats", { wallpaper: nextValue });
+            window.dispatchEvent(
+              new CustomEvent("rbtchat-wallpaper-changed", { detail: nextValue })
+            );
+          }}
         />
+
+        <div className="wallpaper-gallery-section">
+          <div className="wallpaper-gallery-header">
+            <span className="wallpaper-gallery-title">Choose Chat Wallpaper Theme</span>
+            <span className="wallpaper-selected-label">
+              Active: {getWallpaperById(preferences.chats.wallpaper).name}
+            </span>
+          </div>
+
+          <div className="wallpaper-gallery-grid">
+            {CHAT_WALLPAPERS.map((wp) => {
+              const currentWp = getWallpaperById(preferences.chats.wallpaper);
+              const isSelected = currentWp.id === wp.id;
+
+              return (
+                <button
+                  key={wp.id}
+                  type="button"
+                  className={`wallpaper-theme-card ${isSelected ? "is-active" : ""}`}
+                  onClick={() => {
+                    updateSection("chats", { wallpaper: wp.name });
+                    window.dispatchEvent(
+                      new CustomEvent("rbtchat-wallpaper-changed", { detail: wp.name })
+                    );
+                  }}
+                  title={wp.description}
+                >
+                  <div
+                    className="wallpaper-theme-preview"
+                    style={{ background: theme === "light" ? (wp.lightPreviewGradient || wp.previewGradient) : wp.previewGradient }}
+                  >
+                    {isSelected && (
+                      <div className="wallpaper-theme-badge">
+                        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+                          <polyline points="20 6 9 17 4 12" />
+                        </svg>
+                      </div>
+                    )}
+                  </div>
+                  <div className="wallpaper-theme-meta">
+                    <span className="wallpaper-theme-name">{wp.name}</span>
+                    <span className="wallpaper-theme-cat">{wp.category}</span>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
       </div>
 
       <div className="settings-group compact">
@@ -1310,6 +1530,202 @@ function Settings({
     </section>
   );
 
+  const handleLogoFileChange = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (!file.type.startsWith("image/")) {
+      setLogoUploadError("Please select a valid image file (PNG, JPG, SVG, WEBP).");
+      return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      setLogoUploadError("Image size must be under 5MB.");
+      return;
+    }
+
+    setLogoUploadError("");
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      setCustomLogoUrl(event.target.result);
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleApplyBranding = () => {
+    saveBranding({
+      logoUrl: customLogoUrl.trim() || "/logo.png",
+      appName: customAppName.trim() || "RBTChat",
+      tagline: customTagline.trim() || "Administrator Workspace",
+    });
+    setNotice("Brand logo and workspace settings saved successfully!");
+  };
+
+  const handleResetBranding = () => {
+    resetBranding();
+    setCustomLogoUrl("/logo.png");
+    setCustomAppName("RBTChat");
+    setCustomTagline("Administrator Workspace");
+    setNotice("Branding reset to default RBTChat logo.");
+  };
+
+  const renderLogoCustomizer = () => (
+    <div className="logo-customizer-grid">
+      <section className="settings-card settings-card-large">
+        <div className="logo-admin-banner">
+          <span className="logo-admin-badge">👑</span>
+          <div>
+            <strong>White-Label & Logo Customizer (Admin Only)</strong>
+            <p>
+              Replace the brand logo and workspace name for your organization or third-party client. Changes update live across the sidebar, header, and chat screens.
+            </p>
+          </div>
+        </div>
+
+        <div className="settings-group">
+          <h3>Brand Identity</h3>
+          <div className="form-field" style={{ marginBottom: 14 }}>
+            <label>Application / Workspace Name</label>
+            <input
+              type="text"
+              placeholder="e.g. RBTChat, Acme Workspace"
+              value={customAppName}
+              onChange={(e) => setCustomAppName(e.target.value)}
+            />
+            <small style={{ color: "var(--app-text-muted)", fontSize: 12 }}>
+              Displayed on top headers, sidebar branding, and chat welcome screens.
+            </small>
+          </div>
+
+          <div className="form-field" style={{ marginBottom: 14 }}>
+            <label>Workspace Subtitle / Tagline</label>
+            <input
+              type="text"
+              placeholder="e.g. Administrator Workspace"
+              value={customTagline}
+              onChange={(e) => setCustomTagline(e.target.value)}
+            />
+          </div>
+        </div>
+
+        <div className="settings-group">
+          <h3>Upload Custom Logo</h3>
+          <input
+            type="file"
+            ref={logoFileInputRef}
+            style={{ display: "none" }}
+            accept="image/png,image/jpeg,image/svg+xml,image/webp"
+            onChange={handleLogoFileChange}
+          />
+
+          <div
+            className="logo-upload-dropzone"
+            onClick={() => logoFileInputRef.current?.click()}
+          >
+            <svg className="logo-upload-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
+              <circle cx="8.5" cy="8.5" r="1.5" />
+              <polyline points="21 15 16 10 5 21" />
+            </svg>
+            <strong>Click to upload custom logo file</strong>
+            <p>Supports PNG, JPG, SVG, WEBP up to 5MB</p>
+          </div>
+
+          {logoUploadError && (
+            <div className="modal-error-alert">{logoUploadError}</div>
+          )}
+
+          <div className="form-field">
+            <label>Or enter image / SVG data URL</label>
+            <input
+              type="text"
+              placeholder="https://example.com/logo.png"
+              value={customLogoUrl}
+              onChange={(e) => {
+                setCustomLogoUrl(e.target.value);
+                setLogoUploadError("");
+              }}
+            />
+          </div>
+        </div>
+
+        <div className="settings-group">
+          <h3>Preset Brand Logos</h3>
+          <div className="logo-presets-grid">
+            {PRESET_LOGOS.map((p) => {
+              const isSelected = customLogoUrl === p.url;
+              return (
+                <button
+                  key={p.id}
+                  type="button"
+                  className={`logo-preset-card ${isSelected ? "is-active" : ""}`}
+                  onClick={() => {
+                    setCustomLogoUrl(p.url);
+                    setLogoUploadError("");
+                  }}
+                  title={p.description}
+                >
+                  <img src={p.url} alt={p.name} className="logo-preset-img" />
+                  <span className="logo-preset-name">{p.name}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="logo-actions-bar">
+          <button
+            type="button"
+            className="btn-secondary"
+            onClick={handleResetBranding}
+          >
+            Reset to Default
+          </button>
+          <button
+            type="button"
+            className="btn-primary"
+            onClick={handleApplyBranding}
+          >
+            💾 Save & Apply Logo
+          </button>
+        </div>
+      </section>
+
+      <aside className="settings-card">
+        <h3>Live Placement Preview</h3>
+        <p style={{ fontSize: 13, color: "var(--app-text-muted)", marginTop: 0 }}>
+          Preview of how your brand logo will look to users:
+        </p>
+
+        <div className="logo-preview-card">
+          <div className="preview-block">
+            <span className="preview-label">Sidebar Header</span>
+            <div className="preview-sidebar-mockup">
+              <div className="preview-brand-mark">
+                <img src={customLogoUrl || "/logo.png"} alt="Preview" />
+              </div>
+              <div className="preview-brand-text">
+                <strong>{customAppName || "RBTChat"}</strong>
+                <span>{customTagline || "Administrator Workspace"}</span>
+              </div>
+            </div>
+          </div>
+
+          <div className="preview-block">
+            <span className="preview-label">Chat Welcome Screen</span>
+            <div className="preview-welcome-mockup">
+              <div className="preview-welcome-logo">
+                <img src={customLogoUrl || "/logo.png"} alt="Preview" />
+              </div>
+              <h4>{customAppName || "RBTChat"}</h4>
+              <p>Select a person to begin chatting.</p>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </div>
+  );
+
   const renderContent = () => {
     switch (section) {
       case "profile":
@@ -1330,6 +1746,8 @@ function Settings({
         return renderAppearance();
       case "video":
         return renderVideo();
+      case "logoCustomizer":
+        return isAdmin ? renderLogoCustomizer() : renderGeneral();
       default:
         return renderGeneral();
     }
@@ -1349,6 +1767,177 @@ function Settings({
         {notice ? <div className="settings-notice">{notice}</div> : null}
 
         {renderContent()}
+
+        {/* ── CHANGE PASSWORD MODAL ─────────────────────────────────────── */}
+        {changePasswordModalOpen && (
+          <div
+            className="user-modal-overlay"
+            onClick={(e) => {
+              if (e.target === e.currentTarget && !passwordLoading) {
+                setChangePasswordModalOpen(false);
+              }
+            }}
+          >
+            <div className="user-modal" role="dialog" aria-modal="true">
+              <div className="user-modal-header">
+                <h3>Change Account Password</h3>
+                <button
+                  type="button"
+                  className="user-modal-close"
+                  onClick={() => setChangePasswordModalOpen(false)}
+                  disabled={passwordLoading}
+                >
+                  ✕
+                </button>
+              </div>
+
+              {passwordSuccess && (
+                <div className="modal-success-alert">
+                  ✨ {passwordSuccess}
+                </div>
+              )}
+
+              {passwordError && (
+                <div className="modal-error-alert">{passwordError}</div>
+              )}
+
+              {passwordStep === "request" ? (
+                <div className="user-modal-form">
+                  <p style={{ color: "var(--app-text-secondary)", fontSize: 14, margin: "0 0 12px" }}>
+                    To officially change your password, enter your registered account email ID to receive a 6-digit verification code.
+                  </p>
+
+                  <div className="form-field">
+                    <label>Registered Email Address *</label>
+                    <input
+                      type="email"
+                      required
+                      placeholder="Enter your registered email ID"
+                      value={inputEmail}
+                      onChange={(e) => {
+                        setInputEmail(e.target.value);
+                        setPasswordError("");
+                      }}
+                      autoFocus
+                    />
+                    <small style={{ color: "var(--app-text-muted)", fontSize: 12 }}>
+                      A 6-digit verification code will be sent to this email address.
+                    </small>
+                  </div>
+
+                  <div className="user-modal-actions">
+                    <button
+                      type="button"
+                      className="btn-secondary"
+                      onClick={() => setChangePasswordModalOpen(false)}
+                      disabled={passwordLoading}
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      className="btn-primary"
+                      onClick={handleSendPasswordOtp}
+                      disabled={passwordLoading}
+                    >
+                      {passwordLoading ? "Sending OTP..." : "Send Verification Code"}
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <form onSubmit={handleVerifyAndUpdatePassword} className="user-modal-form">
+                  {otpSentNotice && (
+                    <div className="password-otp-badge">
+                      <span>📩</span>
+                      <span>{otpSentNotice}</span>
+                    </div>
+                  )}
+
+                  <div className="form-field">
+                    <label>Enter 6-Digit OTP Code *</label>
+                    <input
+                      type="text"
+                      required
+                      maxLength={6}
+                      className="otp-code-input"
+                      placeholder="• • • • • •"
+                      value={passwordOtp}
+                      onChange={(e) => setPasswordOtp(e.target.value.replace(/\D/g, ""))}
+                    />
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 4 }}>
+                      <small>Check your inbox/spam folder for the code.</small>
+                      <button
+                        type="button"
+                        style={{
+                          background: "none",
+                          border: "none",
+                          color: resendCooldown > 0 ? "var(--app-text-muted)" : "#8b5cf6",
+                          cursor: resendCooldown > 0 ? "default" : "pointer",
+                          fontSize: 12,
+                          fontWeight: 600,
+                        }}
+                        onClick={handleSendPasswordOtp}
+                        disabled={resendCooldown > 0 || passwordLoading}
+                      >
+                        {resendCooldown > 0 ? `Resend in ${resendCooldown}s` : "Resend Code"}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="form-field">
+                    <label>New Password *</label>
+                    <div className="password-input-wrap">
+                      <input
+                        type={showPasswordText ? "text" : "password"}
+                        required
+                        placeholder="Minimum 6 characters"
+                        value={newPassword}
+                        onChange={(e) => setNewPassword(e.target.value)}
+                      />
+                      <button
+                        type="button"
+                        className="password-toggle-btn"
+                        onClick={() => setShowPasswordText(!showPasswordText)}
+                        title={showPasswordText ? "Hide password" : "Show password"}
+                      >
+                        {showPasswordText ? "👁️" : "👁️‍🗨️"}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="form-field">
+                    <label>Confirm New Password *</label>
+                    <input
+                      type={showPasswordText ? "text" : "password"}
+                      required
+                      placeholder="Re-enter your new password"
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                    />
+                  </div>
+
+                  <div className="user-modal-actions">
+                    <button
+                      type="button"
+                      className="btn-secondary"
+                      onClick={() => setPasswordStep("request")}
+                      disabled={passwordLoading}
+                    >
+                      Back
+                    </button>
+                    <button
+                      type="submit"
+                      className="btn-primary"
+                      disabled={passwordLoading}
+                    >
+                      {passwordLoading ? "Updating..." : "Confirm & Change Password"}
+                    </button>
+                  </div>
+                </form>
+              )}
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

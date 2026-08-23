@@ -262,8 +262,7 @@ function PublicLanding({ onLogin, onRegister, theme, onThemeChange }) {
         <div className="public-nav">
           <div className="public-brand">
             <div className="public-brand-mark">
-              <span />
-              <span />
+              <img src="/logo.png" alt="RBTChat" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
             </div>
           <div className="public-brand-copy">
             <strong>RBTChat</strong>

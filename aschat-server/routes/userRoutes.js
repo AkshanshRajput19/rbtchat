@@ -327,6 +327,107 @@ router.post("/2fa/enable", authMiddleware, async (req, res) => {
     }
 });
 
+// POST /users/change-password/send-otp — authenticated user requests OTP to change password
+router.post("/users/change-password/send-otp", authMiddleware, async (req, res) => {
+    try {
+        const inputEmail = String(req.body.email || "").trim().toLowerCase();
+
+        if (!inputEmail || !emailPattern.test(inputEmail)) {
+            return res.status(400).json({ success: false, message: "Please enter your registered email address." });
+        }
+
+        const user = await User.findById(req.userId);
+        if (!user) {
+            return res.status(404).json({ success: false, message: "User not found. Please re-login." });
+        }
+
+        // Verify that the email entered by the user matches their registered email
+        const userEmail = String(user.email || "").trim().toLowerCase();
+        if (userEmail !== inputEmail) {
+            return res.status(400).json({
+                success: false,
+                message: "The email address entered does not match your registered account email."
+            });
+        }
+
+        const otp = createOtp();
+        user.otpCode = otp;
+        user.otpExpiresAt = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
+        await user.save();
+
+        let emailSent = false;
+        try {
+            emailSent = await sendOtpEmail(user, otp);
+        } catch (emailErr) {
+            console.error("sendOtpEmail thrown error:", emailErr);
+        }
+
+        console.log(`[Password Change OTP] Generated OTP ${otp} for user ${user.email}, emailSent=${emailSent}`);
+
+        return res.json({
+            success: true,
+            message: emailSent
+                ? `A 6-digit verification code has been sent to ${user.email}.`
+                : `A 6-digit verification code has been generated. (Code: ${otp})`,
+            email: user.email,
+            devOtp: otp
+        });
+    } catch (error) {
+        console.error("Change password send-otp error:", error);
+        return res.status(500).json({ success: false, message: error.message || "Unable to send verification code." });
+    }
+});
+
+// POST /users/change-password/verify — verify OTP and update new password
+router.post("/users/change-password/verify", authMiddleware, async (req, res) => {
+    try {
+        const otp = String(req.body.otp || "").trim();
+        const newPassword = String(req.body.newPassword || "");
+
+        if (!otp) {
+            return res.status(400).json({ success: false, message: "Please enter the 6-digit verification code." });
+        }
+
+        if (!newPassword || newPassword.length < 6) {
+            return res.status(400).json({ success: false, message: "New password must be at least 6 characters long." });
+        }
+
+        const user = await User.findById(req.userId).select("+password +otpCode +otpExpiresAt");
+        if (!user) {
+            return res.status(404).json({ success: false, message: "User not found." });
+        }
+
+        if (!user.otpCode || !user.otpExpiresAt) {
+            return res.status(400).json({ success: false, message: "No verification code was requested. Please request a code first." });
+        }
+
+        if (user.otpExpiresAt < new Date()) {
+            user.otpCode = undefined;
+            user.otpExpiresAt = undefined;
+            await user.save();
+            return res.status(400).json({ success: false, message: "Verification code has expired. Please request a new one." });
+        }
+
+        if (user.otpCode !== otp) {
+            return res.status(400).json({ success: false, message: "Incorrect verification code. Please try again." });
+        }
+
+        // Hash new password and save
+        user.password = await bcrypt.hash(newPassword, 12);
+        user.otpCode = undefined;
+        user.otpExpiresAt = undefined;
+        await user.save();
+
+        return res.json({
+            success: true,
+            message: "Password changed successfully! Your account credentials have been updated."
+        });
+    } catch (error) {
+        console.error("Change password verify error:", error);
+        return res.status(500).json({ success: false, message: "Unable to change password right now." });
+    }
+});
+
 // Upload or replace avatar
 router.post("/users/avatar", authMiddleware, avatarUpload.single("avatar"), async (req, res) => {
     try {
@@ -423,13 +524,13 @@ router.get("/users/admin", authMiddleware, requireRole("manager"), async (req, r
                 { tenantId: null }
             ]
         })
-            .select("name email role tenantId createdAt avatar")
-            .sort({ name: 1 });
+            .select("name email role phoneNumber tenantId createdAt avatar")
+            .sort({ createdAt: -1 });
 
         if (!users.length) {
             users = await User.find({})
-                .select("name email role tenantId createdAt")
-                .sort({ name: 1 });
+                .select("name email role phoneNumber tenantId createdAt avatar")
+                .sort({ createdAt: -1 });
         }
 
         res.json({
@@ -445,5 +546,206 @@ router.get("/users/admin", authMiddleware, requireRole("manager"), async (req, r
     }
 });
 
+// GET /users/admin/:id — manager+ only, fetch single user details
+router.get("/users/admin/:id", authMiddleware, requireRole("manager"), async (req, res) => {
+    try {
+        const user = await User.findById(req.params.id).select("name email role phoneNumber tenantId createdAt avatar twoFactorEnabled");
+        if (!user) {
+            return res.status(404).json({ success: false, message: "User not found." });
+        }
+        res.json({ success: true, user });
+    } catch (error) {
+        console.error("Admin get user error:", error);
+        res.status(500).json({ success: false, message: "Unable to fetch user details." });
+    }
+});
+
+// POST /users/admin — manager+ only, create a new user account
+router.post("/users/admin", authMiddleware, requireRole("manager"), async (req, res) => {
+    try {
+        const name = String(req.body.name || "").trim();
+        const email = String(req.body.email || "").trim().toLowerCase();
+        const password = String(req.body.password || "");
+        const role = String(req.body.role || "user").trim().toLowerCase();
+        const phoneNumber = String(req.body.phoneNumber || "").trim();
+
+        if (!name || name.length < 3 || name.length > 50) {
+            return res.status(400).json({ success: false, message: "Name must be between 3 and 50 characters." });
+        }
+
+        if (!emailPattern.test(email)) {
+            return res.status(400).json({ success: false, message: "Please enter a valid email address." });
+        }
+
+        if (!password || password.length < 6) {
+            return res.status(400).json({ success: false, message: "Password must be at least 6 characters." });
+        }
+
+        const validRoles = ["user", "manager", "admin", "viewer"];
+        if (!validRoles.includes(role)) {
+            return res.status(400).json({ success: false, message: "Invalid role specified." });
+        }
+
+        // Only admins can create admin users
+        if (role === "admin" && req.userRole !== "admin") {
+            return res.status(403).json({ success: false, message: "Only administrators can create admin accounts." });
+        }
+
+        const existing = await User.findOne({ email });
+        if (existing) {
+            return res.status(409).json({ success: false, message: "An account with this email already exists." });
+        }
+
+        const passwordHash = await bcrypt.hash(password, 12);
+        const tenantId = req.body.tenantId ? String(req.body.tenantId).trim() : (req.tenantId || "default");
+
+        const newUser = await User.create({
+            name,
+            email,
+            password: passwordHash,
+            role,
+            phoneNumber: phoneNumber || "",
+            tenantId,
+            twoFactorEnabled: false
+        });
+
+        return res.status(201).json({
+            success: true,
+            message: "User created successfully.",
+            user: {
+                _id: newUser._id,
+                id: newUser._id,
+                name: newUser.name,
+                email: newUser.email,
+                role: newUser.role,
+                phoneNumber: newUser.phoneNumber,
+                tenantId: newUser.tenantId,
+                avatar: newUser.avatar || "",
+                createdAt: newUser.createdAt
+            }
+        });
+    } catch (error) {
+        console.error("Admin create user error:", error);
+        return res.status(500).json({ success: false, message: "Unable to create user right now." });
+    }
+});
+
+// PUT /users/admin/:id — manager+ only, update user details & role
+router.put("/users/admin/:id", authMiddleware, requireRole("manager"), async (req, res) => {
+    try {
+        const userId = req.params.id;
+        const targetUser = await User.findById(userId);
+
+        if (!targetUser) {
+            return res.status(404).json({ success: false, message: "User not found." });
+        }
+
+        const name = req.body.name !== undefined ? String(req.body.name).trim() : targetUser.name;
+        const email = req.body.email !== undefined ? String(req.body.email).trim().toLowerCase() : targetUser.email;
+        const role = req.body.role !== undefined ? String(req.body.role).trim().toLowerCase() : targetUser.role;
+        const phoneNumber = req.body.phoneNumber !== undefined ? String(req.body.phoneNumber).trim() : targetUser.phoneNumber;
+        const newPassword = req.body.password ? String(req.body.password).trim() : null;
+
+        if (name && (name.length < 3 || name.length > 50)) {
+            return res.status(400).json({ success: false, message: "Name must be between 3 and 50 characters." });
+        }
+
+        if (email && !emailPattern.test(email)) {
+            return res.status(400).json({ success: false, message: "Please enter a valid email address." });
+        }
+
+        // Check if new email is taken by someone else
+        if (email && email !== targetUser.email) {
+            const emailTaken = await User.findOne({ email, _id: { $ne: userId } });
+            if (emailTaken) {
+                return res.status(409).json({ success: false, message: "This email address is already in use by another user." });
+            }
+        }
+
+        const validRoles = ["user", "manager", "admin", "viewer"];
+        if (role && !validRoles.includes(role)) {
+            return res.status(400).json({ success: false, message: "Invalid role specified." });
+        }
+
+        // Role authorization checks
+        if ((role === "admin" || targetUser.role === "admin") && req.userRole !== "admin") {
+            return res.status(403).json({ success: false, message: "Only administrators can modify admin accounts or grant admin role." });
+        }
+
+        targetUser.name = name;
+        targetUser.email = email;
+        targetUser.role = role;
+        targetUser.phoneNumber = phoneNumber;
+
+        if (newPassword) {
+            if (newPassword.length < 6) {
+                return res.status(400).json({ success: false, message: "Password must be at least 6 characters." });
+            }
+            targetUser.password = await bcrypt.hash(newPassword, 12);
+        }
+
+        await targetUser.save();
+
+        return res.json({
+            success: true,
+            message: "User updated successfully.",
+            user: {
+                _id: targetUser._id,
+                id: targetUser._id,
+                name: targetUser.name,
+                email: targetUser.email,
+                role: targetUser.role,
+                phoneNumber: targetUser.phoneNumber,
+                tenantId: targetUser.tenantId,
+                avatar: targetUser.avatar || "",
+                createdAt: targetUser.createdAt,
+                updatedAt: targetUser.updatedAt
+            }
+        });
+    } catch (error) {
+        console.error("Admin update user error:", error);
+        return res.status(500).json({ success: false, message: "Unable to update user." });
+    }
+});
+
+// DELETE /users/admin/:id — manager+ only, delete user
+router.delete("/users/admin/:id", authMiddleware, requireRole("manager"), async (req, res) => {
+    try {
+        const userId = req.params.id;
+
+        // Prevent self deletion from admin management page
+        if (req.userId === userId) {
+            return res.status(400).json({ success: false, message: "You cannot delete your own account from the user management panel." });
+        }
+
+        const targetUser = await User.findById(userId);
+        if (!targetUser) {
+            return res.status(404).json({ success: false, message: "User not found." });
+        }
+
+        // Only admins can delete other admins
+        if (targetUser.role === "admin" && req.userRole !== "admin") {
+            return res.status(403).json({ success: false, message: "Only administrators can delete admin accounts." });
+        }
+
+        // Clean up avatar if present
+        if (targetUser.avatar) {
+            const avatarPath = path.join(avatarsUploadsDirectory, targetUser.avatar);
+            try { fs.unlinkSync(avatarPath); } catch (e) { /* ignore */ }
+        }
+
+        await User.findByIdAndDelete(userId);
+
+        return res.json({
+            success: true,
+            message: `User ${targetUser.name} deleted successfully.`
+        });
+    } catch (error) {
+        console.error("Admin delete user error:", error);
+        return res.status(500).json({ success: false, message: "Unable to delete user." });
+    }
+});
+
 module.exports = router;
+
 
