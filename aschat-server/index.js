@@ -20,6 +20,7 @@ const messageRoutes = require("./routes/messageRoutes");
 const groupRoutes = require("./routes/groupRoutes");
 const storyRoutes = require("./routes/storyRoutes");
 const aiRoutes = require("./routes/aiRoutes");
+const ticketRoutes = require("./routes/ticketRoutes");
 
 const app = express();
 const httpServer = http.createServer(app);
@@ -39,6 +40,7 @@ app.use("/api/messages", messageRoutes);
 app.use("/api/groups", groupRoutes);
 app.use("/api/stories", storyRoutes);
 app.use("/api/ai", aiRoutes);
+app.use("/api/tickets", ticketRoutes);
 app.use("/api/payments", require("./routes/paymentRoutes"));
 // ===== ANALYTICS ROUTES =====
 try {

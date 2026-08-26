@@ -43,3 +43,42 @@ export async function deleteAvatar() {
   const res = await api.delete(`/users/avatar`);
   return res.data;
 }
+
+export async function updateUserProfile(profileData) {
+  const res = await api.put(`/users/profile`, profileData);
+  return res.data;
+}
+
+export async function getApprovalStatus() {
+  const res = await api.get(`/users/approval-status`);
+  return res.data;
+}
+
+export async function submitVerificationForm(formData) {
+  const res = await api.post(`/users/verification-form`, formData);
+  return res.data;
+}
+
+export async function uploadVerificationDoc(file) {
+  const form = new FormData();
+  form.append("file", file);
+  const res = await api.post(`/users/verification-upload`, form, {
+    headers: { "Content-Type": "multipart/form-data" },
+  });
+  return res.data;
+}
+
+export async function getPendingApprovals(status) {
+  const params = status ? { status } : {};
+  const res = await api.get(`/users/admin/pending-approvals`, { params });
+  return res.data;
+}
+
+export async function reviewApplication(targetUserId, action, reviewNotes) {
+  const res = await api.post(`/users/admin/review-application`, {
+    targetUserId,
+    action,
+    reviewNotes,
+  });
+  return res.data;
+}

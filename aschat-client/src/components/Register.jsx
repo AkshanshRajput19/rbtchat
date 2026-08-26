@@ -1,33 +1,35 @@
 import { useState } from "react";
 import api from "../api";
 import AuthLayout from "./AuthLayout";
+import { useToast } from "../context/ToastContext";
 
-function Register({ setShowLogin, onReturnHome }) {
+function Register({ setShowLogin, onReturnHome, theme, onThemeChange }) {
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [contactNumber, setContactNumber] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  const toast = useToast();
 
   const handleRegister = async () => {
     if (!name.trim() || !email.trim() || !password || !confirmPassword) {
-      alert("Please fill all required fields");
+      toast.error("Please fill all required fields", "Missing Fields");
       return;
     }
 
     if (name.trim().length < 4) {
-      alert("Name must be at least 4 characters");
+      toast.error("Name must be at least 4 characters", "Invalid Name");
       return;
     }
 
     if (password !== confirmPassword) {
-      alert("Passwords do not match");
+      toast.error("Passwords do not match", "Mismatch");
       return;
     }
 
     if (password.length < 6) {
-      alert("Password must be at least 6 characters");
+      toast.error("Password must be at least 6 characters", "Password Length");
       return;
     }
 
@@ -38,12 +40,13 @@ function Register({ setShowLogin, onReturnHome }) {
 
       const response = await api.post("/register", payload);
 
-      alert(`${response.data.message} Please log in with your email and password.`);
+      toast.success(`${response.data.message} Please log in with your email and password.`, "Registration Complete");
       setShowLogin(true, email.trim());
     } catch (error) {
-      alert(
+      toast.error(
         error.response?.data?.message ||
-        "Cannot connect to the server. Make sure the backend is running."
+        "Cannot connect to the server. Make sure the backend is running.",
+        "Registration Error"
       );
     } finally {
       setIsLoading(false);
@@ -60,6 +63,8 @@ function Register({ setShowLogin, onReturnHome }) {
       mode="register"
       setShowLogin={setShowLogin}
       onReturnHome={onReturnHome}
+      theme={theme}
+      onThemeChange={onThemeChange}
       eyebrow="Professional onboarding // new access node"
       heroTitle="Launch your communication stack in a few steps and bring teams into a sharper customer-facing world."
       heroText="Create your account to move from the public launch screen into private operations with messaging, calls, stories, subscriptions, and AI support all ready behind the same visual system."

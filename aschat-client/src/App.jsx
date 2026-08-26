@@ -14,12 +14,21 @@ import SubscriptionManagement from "./components/SubscriptionManagement";
 import Tools from "./components/Tools";
 import Users from "./components/Users";
 import RoleGuard from "./components/RoleGuard";
+import SupportTickets from "./components/SupportTickets";
+import KnowledgeVideos from "./components/KnowledgeVideos";
+import EventsWorkshops from "./components/EventsWorkshops";
+import IndustryNews from "./components/IndustryNews";
+import LiveSessionsQueue from "./components/LiveSessionsQueue";
+import ApprovalCenter from "./components/ApprovalCenter";
+import SnapRB from "./components/SnapRB";
 import { RoleProvider } from "./context/RoleContext";
+import { ToastProvider } from "./context/ToastContext";
 import { UNAUTHORIZED_EVENT } from "./api";
 import { getSettingsSection, isSettingsLikePage } from "./components/settingsSections";
 import { connectSocket, disconnectSocket } from "./socket";
 import "./components/DashboardLayout.css";
 import usePWAInstall from './hooks/usePWAInstall';
+import FloatingPWAInstallBanner from "./components/FloatingPWAInstallBanner";
 
 const THEME_STORAGE_KEY = "rbtchatTheme";
 const SUBSCRIPTION_PAGES = new Set([
@@ -173,95 +182,144 @@ function App() {
   if (session) {
     const userRole = session.user?.role || "user";
     const isAdminRole = ADMIN_ROLES.has(userRole);
+    const isApproved = isAdminRole || session.user?.approvalStatus === "approved";
+
+    if (!isApproved) {
+      return (
+        <ToastProvider>
+          <ApprovalCenter
+            currentUser={session.user}
+            onLogout={handleLogout}
+            onApproved={(updatedUser) => {
+              handleProfileUpdate({ ...updatedUser, approvalStatus: "approved" });
+              setActivePage(getDefaultPage(updatedUser?.role || userRole));
+            }}
+            theme={theme}
+            onThemeChange={setTheme}
+          />
+        </ToastProvider>
+      );
+    }
 
     return (
-      <RoleProvider currentUser={session.user}>
-        <div className="dashboard-shell">
-          <Sidebar
-            activePage={activePage}
-            isOpen={isSidebarOpen}
-            onNavigate={setActivePage}
-            onLogout={handleLogout}
-            onClose={() => setIsSidebarOpen(false)}
-          />
-
-          <div className="dashboard-main">
-            <Header
-              currentUser={session.user}
-              page={activePage}
-              isSidebarOpen={isSidebarOpen}
-              onMenuClick={() => setIsSidebarOpen((isOpen) => !isOpen)}
-              theme={theme}
-              onThemeChange={setTheme}
+      <ToastProvider>
+        <RoleProvider currentUser={session.user}>
+          <div className="dashboard-shell">
+            <Sidebar
+              activePage={activePage}
+              isOpen={isSidebarOpen}
               onNavigate={setActivePage}
               onLogout={handleLogout}
-              deferredPrompt={deferredPrompt}
-              promptInstall={promptInstall}
+              onClose={() => setIsSidebarOpen(false)}
             />
 
-            <div className="dashboard-content">
-              {activePage === "dashboard" ? (
-                // Admin/manager → Business dashboard; regular user → personal dashboard
-                isAdminRole ? (
-                  <AdminDashboard
+            <div className="dashboard-main">
+              <Header
+                currentUser={session.user}
+                page={activePage}
+                isSidebarOpen={isSidebarOpen}
+                onMenuClick={() => setIsSidebarOpen((isOpen) => !isOpen)}
+                theme={theme}
+                onThemeChange={setTheme}
+                onNavigate={setActivePage}
+                onLogout={handleLogout}
+                deferredPrompt={deferredPrompt}
+                promptInstall={promptInstall}
+              />
+
+              <div className="dashboard-content">
+                {activePage === "home" ? (
+                  <SnapRB
                     currentUser={session.user}
                     onOpenChats={() => setActivePage("chats")}
+                  />
+                ) : activePage === "dashboard" ? (
+                  // Admin/manager → Business dashboard; regular user → personal dashboard
+                  isAdminRole ? (
+                    <AdminDashboard
+                      currentUser={session.user}
+                      onOpenChats={() => setActivePage("chats")}
+                    />
+                  ) : (
+                    <UserDashboard
+                      currentUser={session.user}
+                      onOpenChats={() => setActivePage("chats")}
+                      onNavigate={setActivePage}
+                    />
+                  )
+                ) : activePage === "users" ? (
+                  // Only admins/managers can view the user list
+                  <RoleGuard minRole="manager">
+                    <Users currentUser={session.user} />
+                  </RoleGuard>
+                ) : activePage === "ai" ? (
+                  <AI currentUser={session.user} />
+                ) : activePage === "tools" ? (
+                  // Admin/manager only
+                  <RoleGuard minRole="manager">
+                    <Tools />
+                  </RoleGuard>
+                ) : activePage === "frontend" ? (
+                  // Admin only
+                  <RoleGuard minRole="admin">
+                    <FrontEnd />
+                  </RoleGuard>
+                ) : isSubscriptionPage ? (
+                  // Admin/manager only
+                  <RoleGuard minRole="manager">
+                    <SubscriptionManagement
+                      currentUser={session.user}
+                      activePage={activePage}
+                      onNavigate={setActivePage}
+                    />
+                  </RoleGuard>
+                ) : activePage === "videos" ? (
+                  <KnowledgeVideos
+                    currentUser={session.user}
+                    onOpenChats={() => setActivePage("chats")}
+                    onNavigate={setActivePage}
+                  />
+                ) : activePage === "events" ? (
+                  <EventsWorkshops
+                    currentUser={session.user}
+                    onNavigate={setActivePage}
+                  />
+                ) : activePage === "news" ? (
+                  <IndustryNews
+                    currentUser={session.user}
+                    onNavigate={setActivePage}
+                  />
+                ) : activePage === "live-sessions" ? (
+                  <LiveSessionsQueue
+                    currentUser={session.user}
+                    onNavigate={setActivePage}
+                  />
+                ) : activePage === "tickets" ? (
+                  // Every authenticated role can raise a support ticket
+                  <SupportTickets currentUser={session.user} />
+                ) : settingsSection ? (
+                  <Settings
+                    currentUser={session.user}
+                    section={settingsSection}
+                    returnPage={lastNonSettingsPage}
+                    theme={theme}
+                    onThemeChange={setTheme}
+                    onNavigate={setActivePage}
+                    onLogout={handleLogout}
+                    onProfileSave={handleProfileUpdate}
                   />
                 ) : (
-                  <UserDashboard
+                  <Chat
                     currentUser={session.user}
-                    onOpenChats={() => setActivePage("chats")}
+                    socket={socket}
                     onNavigate={setActivePage}
                   />
-                )
-              ) : activePage === "users" ? (
-                // Only admins/managers can view the user list
-                <RoleGuard minRole="manager">
-                  <Users currentUser={session.user} />
-                </RoleGuard>
-              ) : activePage === "ai" ? (
-                <AI currentUser={session.user} />
-              ) : activePage === "tools" ? (
-                // Admin/manager only
-                <RoleGuard minRole="manager">
-                  <Tools />
-                </RoleGuard>
-              ) : activePage === "frontend" ? (
-                // Admin only
-                <RoleGuard minRole="admin">
-                  <FrontEnd />
-                </RoleGuard>
-              ) : isSubscriptionPage ? (
-                // Admin/manager only
-                <RoleGuard minRole="manager">
-                  <SubscriptionManagement
-                    currentUser={session.user}
-                    activePage={activePage}
-                    onNavigate={setActivePage}
-                  />
-                </RoleGuard>
-              ) : settingsSection ? (
-                <Settings
-                  currentUser={session.user}
-                  section={settingsSection}
-                  returnPage={lastNonSettingsPage}
-                  theme={theme}
-                  onThemeChange={setTheme}
-                  onNavigate={setActivePage}
-                  onLogout={handleLogout}
-                  onProfileSave={handleProfileUpdate}
-                />
-              ) : (
-                <Chat
-                  currentUser={session.user}
-                  socket={socket}
-                  onNavigate={setActivePage}
-                />
-              )}
+                )}
+              </div>
             </div>
           </div>
-        </div>
-      </RoleProvider>
+        </RoleProvider>
+      </ToastProvider>
     );
   }
 
@@ -283,27 +341,39 @@ function App() {
 
   if (publicView === "landing") {
     return (
-      <PublicLanding
-        onLogin={() => openLogin()}
-        onRegister={() => setPublicView("register")}
-        theme={theme}
-        onThemeChange={setTheme}
-      />
+      <ToastProvider>
+        <PublicLanding
+          onLogin={() => openLogin()}
+          onRegister={() => setPublicView("register")}
+          theme={theme}
+          onThemeChange={setTheme}
+        />
+        <FloatingPWAInstallBanner />
+      </ToastProvider>
     );
   }
 
-  return publicView === "login" ? (
-    <Login
-      setShowLogin={setShowLogin}
-      onAuth={handleAuth}
-      onReturnHome={() => setPublicView("landing")}
-      initialEmail={loginEmail}
-    />
-  ) : (
-    <Register
-      setShowLogin={setShowLogin}
-      onReturnHome={() => setPublicView("landing")}
-    />
+  return (
+    <ToastProvider>
+      {publicView === "login" ? (
+        <Login
+          setShowLogin={setShowLogin}
+          onAuth={handleAuth}
+          onReturnHome={() => setPublicView("landing")}
+          initialEmail={loginEmail}
+          theme={theme}
+          onThemeChange={setTheme}
+        />
+      ) : (
+        <Register
+          setShowLogin={setShowLogin}
+          onReturnHome={() => setPublicView("landing")}
+          theme={theme}
+          onThemeChange={setTheme}
+        />
+      )}
+      <FloatingPWAInstallBanner />
+    </ToastProvider>
   );
 }
 

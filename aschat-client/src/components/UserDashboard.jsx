@@ -1,12 +1,8 @@
 import { useEffect, useState } from "react";
 import { useRole } from "../context/RoleContext";
 import api from "../api";
+import DynamicHomeWallpaper from "./DynamicHomeWallpaper";
 
-/**
- * UserDashboard — the home screen for regular users (role: user / viewer).
- * Focuses on personal productivity: quick actions, recent chats, AI highlights,
- * account status, and a friendly welcome.
- */
 function UserDashboard({ currentUser, onOpenChats, onNavigate }) {
   const { userRole } = useRole();
   const [recentChats, setRecentChats] = useState([]);
@@ -14,35 +10,70 @@ function UserDashboard({ currentUser, onOpenChats, onNavigate }) {
   const [stats, setStats] = useState({ messages: 0, contacts: 0, aiReplies: 0 });
 
   useEffect(() => {
-    // Simulate loading personal stats (replace with real API calls as needed)
-    const timer = window.setTimeout(() => {
-      setStats({ messages: 142, contacts: 18, aiReplies: 34 });
-      setRecentChats([
-        { id: 1, name: "Sarah K.", preview: "Hey, are we still on for tomorrow?", time: "2m ago", unread: 2 },
-        { id: 2, name: "Dev Team", preview: "Build passed ✓ — deployment is live", time: "18m ago", unread: 0 },
-        { id: 3, name: "AI Assistant", preview: "Here is the summary you requested…", time: "1h ago", unread: 0 },
-        { id: 4, name: "Mike R.", preview: "Thanks for the quick reply!", time: "3h ago", unread: 0 },
-        { id: 5, name: "Support", preview: "Your ticket #4821 has been resolved.", time: "Yesterday", unread: 0 },
-      ]);
-      setIsLoading(false);
-    }, 600);
-    return () => window.clearTimeout(timer);
-  }, []);
+    let isMounted = true;
 
-  // Try to load real recent messages from the API
-  useEffect(() => {
-    const fetchRecentChats = async () => {
+    const fetchUserData = async () => {
+      setIsLoading(true);
       try {
-        const res = await api.get("/messages/recent");
-        if (res.data?.chats?.length) {
-          setRecentChats(res.data.chats);
+        const [usersRes, groupsRes] = await Promise.all([
+          api.get("/users").catch(() => ({ data: [] })),
+          api.get("/groups").catch(() => ({ data: { groups: [] } })),
+        ]);
+
+        const rawUsers = usersRes.data || [];
+        const otherUsers = Array.isArray(rawUsers)
+          ? rawUsers.filter((u) => u._id !== currentUser?.id && u._id !== currentUser?._id)
+          : [];
+        const groups = groupsRes.data?.groups || [];
+
+        // Build list of real contacts / recent chats
+        const realConversations = [];
+
+        groups.forEach((g) => {
+          realConversations.push({
+            id: `grp_${g._id}`,
+            name: g.name,
+            preview: `${g.members?.length || 0} members in group`,
+            time: "Group",
+            unread: 0,
+            isGroup: true,
+          });
+        });
+
+        otherUsers.forEach((u) => {
+          realConversations.push({
+            id: `usr_${u._id}`,
+            name: u.name,
+            preview: u.email,
+            time: u.role || "Member",
+            unread: 0,
+            isGroup: false,
+          });
+        });
+
+        if (isMounted) {
+          setStats({
+            messages: 0,
+            contacts: otherUsers.length,
+            aiReplies: 0,
+          });
+          setRecentChats(realConversations.slice(0, 6));
         }
-      } catch {
-        // Silently fall back to the mock data set above
+      } catch (err) {
+        console.error("Error fetching user dashboard data:", err);
+      } finally {
+        if (isMounted) {
+          setIsLoading(false);
+        }
       }
     };
-    fetchRecentChats();
-  }, []);
+
+    fetchUserData();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [currentUser]);
 
   const hour = new Date().getHours();
   const greeting =
@@ -95,12 +126,6 @@ function UserDashboard({ currentUser, onOpenChats, onNavigate }) {
     },
   ];
 
-  const aiHighlights = [
-    { id: 1, title: "Smart Reply Ready", message: "3 conversations have AI-suggested replies waiting for you.", icon: "💬" },
-    { id: 2, title: "Sentiment Update", message: "Your recent chats show a positive tone overall — great interactions!", icon: "😊" },
-    { id: 3, title: "Unread Summary", message: "You have 2 unread messages. AI summary available in Chats.", icon: "📋" },
-  ];
-
   if (isLoading) {
     return (
       <div className="dashboard-loading">
@@ -111,138 +136,138 @@ function UserDashboard({ currentUser, onOpenChats, onNavigate }) {
   }
 
   return (
-    <div className="user-dashboard">
-      {/* Welcome Banner */}
-      <div className="user-dashboard-welcome">
-        <div className="user-dashboard-welcome-text">
-          <span className="user-dashboard-greeting">{greeting},</span>
-          <h1 className="user-dashboard-name">{currentUser.name} 👋</h1>
-          <p className="user-dashboard-sub">
-            Here&apos;s what&apos;s happening in your workspace today.
-          </p>
-        </div>
-        <div className="user-dashboard-badge">
-          <span className="user-role-pill">{roleBadgeLabel}</span>
-        </div>
-      </div>
+    <div className="user-dashboard-wrapper">
+      <DynamicHomeWallpaper />
 
-      {/* Personal Stats */}
-      <div className="user-dashboard-stats">
-        <div className="user-stat-card">
-          <div className="user-stat-value">{stats.messages}</div>
-          <div className="user-stat-label">Messages Sent</div>
-        </div>
-        <div className="user-stat-card">
-          <div className="user-stat-value">{stats.contacts}</div>
-          <div className="user-stat-label">Contacts</div>
-        </div>
-        <div className="user-stat-card">
-          <div className="user-stat-value">{stats.aiReplies}</div>
-          <div className="user-stat-label">AI Replies Used</div>
-        </div>
-      </div>
-
-      {/* Quick Actions */}
-      <div className="user-dashboard-section">
-        <h2 className="user-dashboard-section-title">Quick Actions</h2>
-        <div className="user-quick-actions">
-          {quickActions.map((action) => (
-            <button
-              key={action.id}
-              type="button"
-              className="user-quick-action-card"
-              onClick={action.action}
-              style={{ "--action-accent": action.accent }}
-            >
-              <div className="user-quick-action-icon">{action.icon}</div>
-              <div className="user-quick-action-text">
-                <strong>{action.label}</strong>
-                <span>{action.desc}</span>
-              </div>
-              <svg className="user-quick-action-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M9 18l6-6-6-6" />
-              </svg>
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Recent Conversations */}
-      <div className="user-dashboard-columns">
-        <div className="user-dashboard-section user-dashboard-col">
-          <h2 className="user-dashboard-section-title">Recent Conversations</h2>
-          <div className="user-recent-chats">
-            {recentChats.map((chat) => {
-              const initials = chat.name
-                .split(" ")
-                .map((p) => p[0])
-                .join("")
-                .slice(0, 2)
-                .toUpperCase();
-              return (
-                <button
-                  key={chat.id}
-                  type="button"
-                  className="user-chat-row"
-                  onClick={() => onOpenChats?.()}
-                >
-                  <div className="user-chat-avatar">{initials}</div>
-                  <div className="user-chat-info">
-                    <div className="user-chat-header">
-                      <strong>{chat.name}</strong>
-                      <span className="user-chat-time">{chat.time}</span>
-                    </div>
-                    <p className="user-chat-preview">{chat.preview}</p>
-                  </div>
-                  {chat.unread > 0 && (
-                    <span className="user-chat-unread">{chat.unread}</span>
-                  )}
-                </button>
-              );
-            })}
+      <div className="user-dashboard">
+        {/* Welcome Banner */}
+        <div className="user-dashboard-welcome">
+          <div className="user-dashboard-welcome-text">
+            <span className="user-dashboard-greeting">{greeting},</span>
+            <h1 className="user-dashboard-name">{currentUser.name} 👋</h1>
+            <p className="user-dashboard-sub">
+              Here&apos;s what&apos;s happening in your workspace today.
+            </p>
           </div>
-          <button
-            type="button"
-            className="user-dashboard-view-all"
-            onClick={() => onOpenChats?.()}
-          >
-            View all chats →
-          </button>
+          <div className="user-dashboard-badge">
+            <span className="user-role-pill">{roleBadgeLabel}</span>
+          </div>
         </div>
 
-        {/* AI Highlights */}
-        <div className="user-dashboard-section user-dashboard-col">
-          <h2 className="user-dashboard-section-title">AI Highlights</h2>
-          <div className="user-ai-highlights">
-            {aiHighlights.map((item) => (
-              <div key={item.id} className="user-ai-highlight-card">
-                <div className="user-ai-highlight-emoji">{item.icon}</div>
-                <div>
-                  <strong>{item.title}</strong>
-                  <p>{item.message}</p>
+        {/* Personal Stats */}
+        <div className="user-dashboard-stats">
+          <div className="user-stat-card">
+            <div className="user-stat-value">{stats.messages}</div>
+            <div className="user-stat-label">Messages Sent</div>
+          </div>
+          <div className="user-stat-card">
+            <div className="user-stat-value">{stats.contacts}</div>
+            <div className="user-stat-label">Contacts</div>
+          </div>
+          <div className="user-stat-card">
+            <div className="user-stat-value">{stats.aiReplies}</div>
+            <div className="user-stat-label">AI Replies Used</div>
+          </div>
+        </div>
+
+        {/* Quick Actions */}
+        <div className="user-dashboard-section">
+          <h2 className="user-dashboard-section-title">Quick Actions</h2>
+          <div className="user-quick-actions">
+            {quickActions.map((action) => (
+              <button
+                key={action.id}
+                type="button"
+                className="user-quick-action-card"
+                onClick={action.action}
+                style={{ "--action-accent": action.accent }}
+              >
+                <div className="user-quick-action-icon">{action.icon}</div>
+                <div className="user-quick-action-text">
+                  <strong>{action.label}</strong>
+                  <span>{action.desc}</span>
                 </div>
-              </div>
+                <svg className="user-quick-action-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M9 18l6-6-6-6" />
+                </svg>
+              </button>
             ))}
+          </div>
+        </div>
+
+        {/* Recent Conversations */}
+        <div className="user-dashboard-columns">
+          <div className="user-dashboard-section user-dashboard-col">
+            <h2 className="user-dashboard-section-title">Available Conversations</h2>
+            <div className="user-recent-chats">
+              {recentChats.length === 0 ? (
+                <p style={{ color: "var(--app-text-muted)", fontSize: 13, padding: "16px" }}>
+                  No active conversations yet. Click &quot;Open Chats&quot; to start chatting.
+                </p>
+              ) : (
+                recentChats.map((chat) => {
+                  const initials = chat.name
+                    .split(" ")
+                    .map((p) => p[0])
+                    .join("")
+                    .slice(0, 2)
+                    .toUpperCase();
+                  return (
+                    <button
+                      key={chat.id}
+                      type="button"
+                      className="user-chat-row"
+                      onClick={() => onOpenChats?.()}
+                    >
+                      <div className="user-chat-avatar">{initials}</div>
+                      <div className="user-chat-info">
+                        <div className="user-chat-header">
+                          <strong>{chat.name}</strong>
+                          <span className="user-chat-time">{chat.time}</span>
+                        </div>
+                        <p className="user-chat-preview">{chat.preview}</p>
+                      </div>
+                      {chat.unread > 0 && (
+                        <span className="user-chat-unread">{chat.unread}</span>
+                      )}
+                    </button>
+                  );
+                })
+              )}
+            </div>
+            <button
+              type="button"
+              className="user-dashboard-view-all"
+              onClick={() => onOpenChats?.()}
+            >
+              View all chats →
+            </button>
           </div>
 
           {/* Account Status */}
-          <div className="user-account-status">
-            <div className="user-account-status-header">
-              <strong>Account Status</strong>
-              <span className="user-plan-badge">
-                {currentUser.tenantId === "default" ? "Free Plan" : "Active"}
-              </span>
+          <div className="user-dashboard-section user-dashboard-col">
+            <h2 className="user-dashboard-section-title">Account &amp; Workspace</h2>
+            <div className="user-account-status">
+              <div className="user-account-status-header">
+                <strong>Account Status</strong>
+                <span className="user-plan-badge">
+                  {currentUser.tenantId === "default" ? "Standard Plan" : "Active"}
+                </span>
+              </div>
+              <p className="user-account-tenant">
+                Workspace ID: <code>{currentUser.tenantId || "default"}</code>
+              </p>
+              <p className="user-account-tenant">
+                Role: <code>{currentUser.role || "user"}</code>
+              </p>
+              <button
+                type="button"
+                className="user-upgrade-btn"
+                onClick={() => onNavigate?.("settings")}
+              >
+                Manage Account
+              </button>
             </div>
-            <p className="user-account-tenant">
-              Workspace: <code>{currentUser.tenantId || "default"}</code>
-            </p>
-            <button
-              type="button"
-              className="user-upgrade-btn"
-              onClick={() => onNavigate?.("settings")}
-            >
-              Manage Account
-            </button>
           </div>
         </div>
       </div>

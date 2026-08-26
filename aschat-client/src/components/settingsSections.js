@@ -21,11 +21,16 @@ const SETTINGS_PAGE_SECTION = Object.entries(SETTINGS_SECTION_PAGE).reduce(
 );
 
 const PAGE_TITLES = {
+  home: "Home",
   dashboard: "Admin Dashboard",
   "user-dashboard": "My Dashboard",
   users: "Users",
   chats: "Chats",
   ai: "AI",
+  videos: "Knowledgeable Videos",
+  events: "Events & Workshops",
+  news: "Industry News",
+  "live-sessions": "Live Sessions & Queue",
   subscription: "Subscription Overview",
   allSubscriptions: "All Subscriptions",
   pendingRequests: "Pending Requests",
@@ -34,6 +39,7 @@ const PAGE_TITLES = {
   pwaSettings: "PWA Settings",
   paymentHistory: "Payment History",
   customDomain: "Custom Domain",
+  tickets: "Support Tickets",
   settings: "General",
   profile: "Profile",
   "settings-account": "Account",

@@ -4,6 +4,7 @@ import {
   openRazorpayCheckout,
   verifyRazorpayPayment,
 } from "../utils/razorpayCheckout";
+import { useToast } from "../context/ToastContext";
 
 const getSessionUser = () => {
   try {
@@ -16,6 +17,7 @@ const getSessionUser = () => {
 
 function PaymentButton({ amount, planName, billingCycle = "monthly" }) {
   const [loading, setLoading] = useState(false);
+  const toast = useToast();
   const normalizedAmount = planName === "Free" ? 0 : Number(amount) || 0;
 
   const handlePayment = async () => {
@@ -34,7 +36,7 @@ function PaymentButton({ amount, planName, billingCycle = "monthly" }) {
           businessName: "RBTChat Workspace",
         });
         setLoading(false);
-        window.alert("Free plan activated successfully.");
+        toast.success("Free plan activated successfully.", "Plan Activated");
         return;
       }
 
@@ -66,20 +68,20 @@ function PaymentButton({ amount, planName, billingCycle = "monthly" }) {
             orderId: order.id,
           });
           setLoading(false);
-          window.alert("Payment successful.");
+          toast.success("Payment verified and plan activated successfully.", "Payment Successful");
         },
         onDismiss: () => {
           setLoading(false);
         },
         onFailure: (message) => {
           setLoading(false);
-          window.alert(`Payment failed. ${message}`);
+          toast.error(`Payment failed: ${message}`, "Transaction Failed");
         },
       });
     } catch (error) {
       setLoading(false);
       console.error("Payment Error:", error);
-      window.alert(`Payment failed. ${error.message}`);
+      toast.error(`Payment failed: ${error.message}`, "Payment Error");
     }
   };
 

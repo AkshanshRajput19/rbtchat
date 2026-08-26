@@ -3,8 +3,10 @@ import { getPageTitle, getSettingsPageForSection } from "./settingsSections";
 import { useRole } from "../context/RoleContext";
 import { getActiveServerOrigin } from "../api";
 import PWAInstallModal from "./PWAInstallModal";
+import FloatingPWAInstallBanner from "./FloatingPWAInstallBanner";
 import "./DashboardLayout.css";
 import AvatarViewer from "./AvatarViewer";
+import { useToast } from "../context/ToastContext";
 
 
 function MenuIcon() {
@@ -211,14 +213,24 @@ function Header({
     closeMenu();
   };
 
-  const handleLogoutClick = () => {
-    const confirmLogout = window.confirm("Are you sure you want to logout?");
+  const { confirm } = useToast();
 
-    if (confirmLogout) {
-      closeMenu();
+  const handleLogoutClick = async () => {
+    closeMenu();
+    const confirmed = await confirm({
+      title: "Sign Out",
+      message: "Are you sure you want to sign out of RBTChat?",
+      confirmText: "Logout",
+      cancelText: "Stay Logged In",
+      isDanger: true,
+    });
+
+    if (confirmed) {
       onLogout?.();
     }
   };
+
+  const isLight = theme === "light";
 
   return (
     <>
@@ -243,6 +255,48 @@ function Header({
       </div>
 
       <div className="dashboard-user">
+        {/* Glowing Sun / Moon Compact Toggle Button (no text, minimal space) */}
+        <button
+          type="button"
+          className={`auth-theme-icon-btn ${isLight ? "is-light" : "is-dark"}`}
+          onClick={() => onThemeChange && onThemeChange(isLight ? "dark" : "light")}
+          title={isLight ? "Switch to Dark Mode (Moon)" : "Switch to Light Mode (Sun)"}
+          aria-label={isLight ? "Switch to Dark Mode" : "Switch to Light Mode"}
+        >
+          {isLight ? (
+            <svg
+              className="auth-glow-icon moon-symbol"
+              viewBox="0 0 24 24"
+              width="18"
+              height="18"
+              fill="currentColor"
+            >
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+            </svg>
+          ) : (
+            <svg
+              className="auth-glow-icon sun-symbol"
+              viewBox="0 0 24 24"
+              width="18"
+              height="18"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <circle cx="12" cy="12" r="5" fill="#facc15" stroke="#eab308" />
+              <line x1="12" y1="1" x2="12" y2="3" stroke="#facc15" />
+              <line x1="12" y1="21" x2="12" y2="23" stroke="#facc15" />
+              <line x1="4.22" y1="4.22" x2="5.64" y2="5.64" stroke="#facc15" />
+              <line x1="18.36" y1="18.36" x2="19.78" y2="19.78" stroke="#facc15" />
+              <line x1="1" y1="12" x2="3" y2="12" stroke="#facc15" />
+              <line x1="21" y1="12" x2="23" y2="12" stroke="#facc15" />
+              <line x1="4.22" y1="19.78" x2="5.64" y2="18.36" stroke="#facc15" />
+              <line x1="18.36" y1="5.64" x2="19.78" y2="4.22" stroke="#facc15" />
+            </svg>
+          )}
+        </button>
         <div className="dashboard-user-copy">
           <strong>{currentUser.name}</strong>
           <span className="header-online-row">
@@ -280,75 +334,6 @@ function Header({
               <strong>{currentUser.name}</strong>
               <span>{currentUser.email}</span>
             </div>
-
-            {/* ── PWA Install Card ─────────────────────────────── */}
-            <div className="pwa-install-card">
-              <div className="pwa-install-card-header">
-                <div className="pwa-install-icon">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <rect x="5" y="2" width="14" height="20" rx="3" />
-                    <circle cx="12" cy="17.5" r="1" fill="currentColor" stroke="none" />
-                  </svg>
-                </div>
-                <div className="pwa-install-card-text">
-                  <strong>RBTChat App</strong>
-                  <span>Install for offline access</span>
-                </div>
-              </div>
-              <div className="pwa-install-actions">
-                <button
-                  type="button"
-                  className="pwa-btn pwa-btn-primary"
-                  onClick={() => { closeMenu(); setPwaModalOpen(true); }}
-                >
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <path d="M12 2v13M8 11l4 4 4-4" />
-                    <path d="M4 17v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2" />
-                  </svg>
-                  Install
-                </button>
-                <a
-                  href={`${getActiveServerOrigin()}/pwa-packages/rbtchat-pwa-latest.zip`}
-                  className="pwa-btn pwa-btn-secondary"
-                  download="rbtchat-pwa.zip"
-                >
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                    <polyline points="7 10 12 15 17 10" />
-                    <line x1="12" y1="15" x2="12" y2="3" />
-                  </svg>
-                  Download ZIP
-                </a>
-              </div>
-            </div>
-
-
-            <hr />
-
-            <button
-              type="button"
-              className="dashboard-theme-option"
-              onClick={() => {
-                setViewerSrc(`${getActiveServerOrigin()}/uploads/avatars/${currentUser.avatar}`);
-                setViewerOpen(true);
-                closeMenu();
-              }}
-            >
-              <ProfileIcon />
-              <span>View avatar</span>
-            </button>
-
-
-            {canSeeAdminNav && (
-              <button
-                type="button"
-                className="dashboard-theme-option dashboard-admin-shortcut"
-                onClick={() => navigateTo("dashboard")}
-              >
-                <DashboardAdminIcon />
-                <span>Admin Panel</span>
-              </button>
-            )}
 
             <button
               type="button"
@@ -423,45 +408,6 @@ function Header({
               <LogoutIcon />
               <span>Logout</span>
             </button>
-
-            <button
-              type="button"
-              className="dashboard-theme-option"
-              onClick={() => setIsAppearanceOpen((open) => !open)}
-              aria-expanded={isAppearanceOpen}
-            >
-              <PaletteIcon />
-              <span>Appearance</span>
-              <span className="dashboard-theme-tail">
-                <ChevronIcon open={isAppearanceOpen} />
-              </span>
-            </button>
-
-            {isAppearanceOpen && (
-              <>
-                <button
-                  type="button"
-                  className={`dashboard-theme-option dashboard-theme-child ${
-                    theme === "light" ? "active" : ""
-                  }`}
-                  onClick={() => handleThemeChange("light")}
-                >
-                  <SunIcon />
-                  <span>Light Mode</span>
-                </button>
-
-                <button
-                  type="button"
-                  className={`dashboard-theme-option dashboard-theme-child ${
-                    theme === "dark" ? "active" : ""
-                  }`}
-                  onClick={() => handleThemeChange("dark")}
-                >
-                  <MoonIcon />
-                  <span>Dark Mode</span>
-                </button>
-              </>
-            )}
           </div>
         </div>
       </div>
@@ -472,6 +418,8 @@ function Header({
       onClose={() => setPwaModalOpen(false)}
       promptInstall={promptInstall}
     />
+
+    <FloatingPWAInstallBanner onOpenCustomModal={() => setPwaModalOpen(true)} />
   </>
   );
 }

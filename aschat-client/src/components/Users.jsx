@@ -1,5 +1,5 @@
-﻿import { useCallback, useEffect, useState } from "react";
-import api, { getActiveServerOrigin } from "../api";
+import { useCallback, useEffect, useState } from "react";
+import api, { getActiveServerOrigin, reviewApplication } from "../api";
 import { useRole } from "../context/RoleContext";
 import "./Users.css";
 
@@ -10,14 +10,18 @@ export default function Users({ currentUser }) {
   const [users, setUsers] = useState([]);
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState("all");
+  const [approvalTab, setApprovalTab] = useState("all"); // "all" | "pending_approvals"
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
   const [toast, setToast] = useState(null);
 
-  // Modal States
+  // Modal & Drawer States
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [editModalUser, setEditModalUser] = useState(null);
   const [deleteModalUser, setDeleteModalUser] = useState(null);
+  const [reviewDrawerUser, setReviewDrawerUser] = useState(null);
+  const [reviewNotes, setReviewNotes] = useState("");
+  const [reviewActionLoading, setReviewActionLoading] = useState(false);
 
   // Form States for Create
   const [createForm, setCreateForm] = useState({
@@ -185,15 +189,48 @@ export default function Users({ currentUser }) {
     }
   };
 
+  // Handle Review Action (Approve, Reject, Request Changes)
+  const handleReviewAction = async (action) => {
+    if (!reviewDrawerUser) return;
+    try {
+      setReviewActionLoading(true);
+      const res = await reviewApplication(reviewDrawerUser._id, action, reviewNotes);
+      if (res?.success) {
+        setUsers((prev) =>
+          prev.map((u) => (u._id === reviewDrawerUser._id ? res.user : u))
+        );
+        setReviewDrawerUser(res.user);
+        showToast(`Application marked as "${res.user.approvalStatus.replace("_", " ")}" successfully!`);
+        if (action === "approve") {
+          setTimeout(() => setReviewDrawerUser(null), 1200);
+        }
+      }
+    } catch (err) {
+      showToast(err.response?.data?.message || "Failed to update application review status.");
+    } finally {
+      setReviewActionLoading(false);
+    }
+  };
+
+  const pendingApprovalsCount = users.filter(
+    (u) => u.approvalStatus === "under_review" || u.approvalStatus === "pending_form" || u.approvalStatus === "changes_requested"
+  ).length;
+
   // Filtered list
   const filteredUsers = users.filter((user) => {
     const query = search.trim().toLowerCase();
     const matchesSearch =
       user.name.toLowerCase().includes(query) ||
       user.email.toLowerCase().includes(query) ||
-      (user.phoneNumber && user.phoneNumber.includes(query));
+      (user.phoneNumber && user.phoneNumber.includes(query)) ||
+      (user.organization && user.organization.toLowerCase().includes(query));
     const matchesRole = roleFilter === "all" || user.role === roleFilter;
-    return matchesSearch && matchesRole;
+    const matchesApproval =
+      approvalTab === "all" ||
+      (approvalTab === "pending_approvals" &&
+        (user.approvalStatus === "under_review" || user.approvalStatus === "pending_form" || user.approvalStatus === "changes_requested"));
+
+    return matchesSearch && matchesRole && matchesApproval;
   });
 
   const getInitials = (name) =>
@@ -207,7 +244,7 @@ export default function Users({ currentUser }) {
       : "U";
 
   const formatDate = (isoString) => {
-    if (!isoString) return "Active member";
+    if (!isoString) return "Recently";
     try {
       const d = new Date(isoString);
       return d.toLocaleDateString(undefined, {
@@ -216,7 +253,7 @@ export default function Users({ currentUser }) {
         day: "numeric",
       });
     } catch {
-      return "Active member";
+      return "Recently";
     }
   };
 
@@ -234,8 +271,8 @@ export default function Users({ currentUser }) {
       <div className="users-page-heading">
         <div className="users-title-group">
           <span className="welcome-kicker">MANAGEMENT</span>
-          <h2>User Directory & Access</h2>
-          <p>Create, update, manage permissions and roles for all workspace members.</p>
+          <h2>User Directory &amp; Access Approvals</h2>
+          <p>Review institutional verification applications, manage permissions, and assign workspace roles.</p>
         </div>
 
         <div className="users-header-actions">
@@ -256,23 +293,39 @@ export default function Users({ currentUser }) {
         </div>
       </div>
 
-      {/* Quick Role Filters */}
+      {/* Quick Role & Approval Filters */}
       <div className="users-role-filters">
         <button
           type="button"
-          className={`role-filter-pill ${roleFilter === "all" ? "active" : ""}`}
-          onClick={() => setRoleFilter("all")}
+          className={`role-filter-pill ${approvalTab === "all" && roleFilter === "all" ? "active" : ""}`}
+          onClick={() => {
+            setApprovalTab("all");
+            setRoleFilter("all");
+          }}
         >
-          All Users <span className="role-filter-count">{users.length}</span>
+          All Members <span className="role-filter-count">{users.length}</span>
         </button>
+
+        <button
+          type="button"
+          className={`role-filter-pill approval-filter-pill ${approvalTab === "pending_approvals" ? "active" : ""}`}
+          onClick={() => setApprovalTab(approvalTab === "pending_approvals" ? "all" : "pending_approvals")}
+        >
+          <span>🛡️</span> Pending Approvals{" "}
+          <span className="role-filter-count highlight">{pendingApprovalsCount}</span>
+        </button>
+
         {ROLES.map((r) => {
           const count = users.filter((u) => u.role === r).length;
           return (
             <button
               key={r}
               type="button"
-              className={`role-filter-pill ${roleFilter === r ? "active" : ""}`}
-              onClick={() => setRoleFilter(r)}
+              className={`role-filter-pill ${roleFilter === r && approvalTab === "all" ? "active" : ""}`}
+              onClick={() => {
+                setApprovalTab("all");
+                setRoleFilter(r);
+              }}
             >
               {r.charAt(0).toUpperCase() + r.slice(1)}s{" "}
               <span className="role-filter-count">{count}</span>
@@ -290,7 +343,7 @@ export default function Users({ currentUser }) {
           </svg>
           <input
             type="search"
-            placeholder="Search by name, email, or phone..."
+            placeholder="Search by name, email, org, or phone..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
@@ -300,7 +353,10 @@ export default function Users({ currentUser }) {
           <select
             className="users-role-select"
             value={roleFilter}
-            onChange={(e) => setRoleFilter(e.target.value)}
+            onChange={(e) => {
+              setApprovalTab("all");
+              setRoleFilter(e.target.value);
+            }}
             aria-label="Filter by role"
           >
             <option value="all">All Roles ({users.length})</option>
@@ -339,7 +395,7 @@ export default function Users({ currentUser }) {
       {!error && isLoading && (
         <div className="users-state">
           <div className="users-loader" />
-          <p>Loading registered users...</p>
+          <p>Loading registered members...</p>
         </div>
       )}
 
@@ -347,9 +403,9 @@ export default function Users({ currentUser }) {
       {!error && !isLoading && filteredUsers.length === 0 && (
         <div className="users-state">
           <p>
-            {search || roleFilter !== "all"
-              ? "No users match your active search or filters."
-              : "No users found. Click '+ Add New User' to create the first user."}
+            {search || roleFilter !== "all" || approvalTab !== "all"
+              ? "No members match your active search or approval filter."
+              : "No members found. Click '+ Add New User' to create the first user."}
           </p>
         </div>
       )}
@@ -361,6 +417,7 @@ export default function Users({ currentUser }) {
             const isCurrentUser =
               user._id === currentUser?.id || user.email === currentUser?.email;
             const canManageThisUser = isAdmin || user.role !== "admin";
+            const appStatus = user.approvalStatus || (user.role === "admin" || user.role === "manager" ? "approved" : "pending_form");
 
             return (
               <article className="user-crud-card" key={user._id}>
@@ -389,8 +446,19 @@ export default function Users({ currentUser }) {
                       <span className={`role-badge ${user.role || "user"}`}>
                         {user.role || "user"}
                       </span>
-                      {user.phoneNumber && (
-                        <span className="phone-badge">📞 {user.phoneNumber}</span>
+                      <span className={`user-approval-pill ${appStatus}`}>
+                        {appStatus === "under_review"
+                          ? "🕒 Under Review"
+                          : appStatus === "approved"
+                          ? "✓ Approved"
+                          : appStatus === "changes_requested"
+                          ? "⚠️ Changes Req"
+                          : appStatus === "rejected"
+                          ? "✕ Rejected"
+                          : "📝 Pending Form"}
+                      </span>
+                      {user.organization && (
+                        <span className="user-org-badge">🏢 {user.organization}</span>
                       )}
                     </div>
                   </div>
@@ -402,6 +470,26 @@ export default function Users({ currentUser }) {
                   </span>
 
                   <div className="user-card-actions">
+                    {/* Review Application Action */}
+                    <button
+                      type="button"
+                      className="btn-card-action btn-action-review"
+                      onClick={() => {
+                        setReviewDrawerUser(user);
+                        setReviewNotes(user.verificationForm?.reviewNotes || "");
+                      }}
+                      title="Review Verification Application & Credentials"
+                    >
+                      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2.2">
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                        <polyline points="14 2 14 8 20 8" />
+                        <line x1="16" y1="13" x2="8" y2="13" />
+                        <line x1="16" y1="17" x2="8" y2="17" />
+                        <polyline points="10 9 9 9 8 9" />
+                      </svg>
+                      <span>Review</span>
+                    </button>
+
                     <button
                       type="button"
                       className="btn-card-action btn-action-edit"
@@ -719,6 +807,316 @@ export default function Users({ currentUser }) {
                 disabled={isDeleting}
               >
                 {isDeleting ? "Deleting..." : "Delete User"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── APPLICATION REVIEW DRAWER / MODAL ────────────────────────── */}
+      {reviewDrawerUser && (
+        <div
+          className="user-modal-overlay"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setReviewDrawerUser(null);
+          }}
+        >
+          <div className="review-drawer" role="dialog" aria-modal="true">
+            {/* Drawer Top Header */}
+            <div className="review-drawer-header">
+              <div className="review-drawer-title-row">
+                <div className="review-title-group">
+                  <h3>Application Review</h3>
+                  <span className="review-app-id">
+                    {reviewDrawerUser.applicationId || `APP-2026-${reviewDrawerUser._id.slice(-4)}`}
+                  </span>
+                  <span className={`user-approval-pill ${reviewDrawerUser.approvalStatus || "pending_form"}`}>
+                    {reviewDrawerUser.approvalStatus === "under_review"
+                      ? "🕒 Under Review"
+                      : reviewDrawerUser.approvalStatus === "approved"
+                      ? "✓ Approved"
+                      : reviewDrawerUser.approvalStatus === "changes_requested"
+                      ? "⚠️ Changes Requested"
+                      : reviewDrawerUser.approvalStatus === "rejected"
+                      ? "✕ Rejected"
+                      : "📝 Pending Form"}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  className="user-modal-close"
+                  onClick={() => setReviewDrawerUser(null)}
+                >
+                  ✕
+                </button>
+              </div>
+              <div className="review-drawer-subtrack">
+                <span>Track: <strong>MENTOR</strong></span>
+                <span>•</span>
+                <span>Role: <strong>{reviewDrawerUser.role || "user"}</strong></span>
+                <span>•</span>
+                <span>Tenant: <strong>{reviewDrawerUser.tenantId || "default"}</strong></span>
+              </div>
+            </div>
+
+            {/* Drawer Body Scroll */}
+            <div className="review-drawer-body">
+              {/* Primary Contact & Org Grid */}
+              <div className="review-info-grid">
+                <div className="review-info-card">
+                  <h4 className="review-section-heading">PRIMARY CONTACT</h4>
+                  <div className="review-contact-details">
+                    <div className="review-avatar">
+                      {getInitials(reviewDrawerUser.name)}
+                    </div>
+                    <div>
+                      <strong>{reviewDrawerUser.name}</strong>
+                      <span className="review-subtext">{reviewDrawerUser.email}</span>
+                      {reviewDrawerUser.phoneNumber && (
+                        <span className="review-subtext">📞 {reviewDrawerUser.phoneNumber}</span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="review-info-card">
+                  <h4 className="review-section-heading">ORGANIZATION</h4>
+                  <div className="review-org-details">
+                    <strong className="review-org-name">
+                      {reviewDrawerUser.verificationForm?.entityName || reviewDrawerUser.organization || "Independent Mentor / Entity"}
+                    </strong>
+                    <span className="review-subtext">
+                      Type: <strong>{reviewDrawerUser.verificationForm?.industrySector || "Institutional"}</strong>
+                    </span>
+                    <span className="review-subtext">
+                      Experience: <strong>{reviewDrawerUser.verificationForm?.yearsExperience ? `${reviewDrawerUser.verificationForm.yearsExperience} Years` : "Not provided"}</strong>
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Timeline & Reviewer */}
+              <div className="review-timeline-bar">
+                <div>
+                  <span className="timeline-label">Registered</span>
+                  <strong>{formatDate(reviewDrawerUser.createdAt)}</strong>
+                </div>
+                <div>
+                  <span className="timeline-label">Submitted</span>
+                  <strong>
+                    {reviewDrawerUser.verificationForm?.submittedAt
+                      ? formatDate(reviewDrawerUser.verificationForm.submittedAt)
+                      : "Pending submission"}
+                  </strong>
+                </div>
+                {reviewDrawerUser.verificationForm?.reviewedBy && (
+                  <div>
+                    <span className="timeline-label">Last Reviewer</span>
+                    <strong>{reviewDrawerUser.verificationForm.reviewedBy}</strong>
+                  </div>
+                )}
+              </div>
+
+              {/* Verification Form Responses */}
+              <div className="review-form-responses">
+                <h4 className="review-section-heading">
+                  VERIFICATION FORM RESPONSES (FORM VERSION 1)
+                </h4>
+                <div className="review-fields-table">
+                  <div className="review-field-row">
+                    <span className="review-field-key">Registered Legal Entity / Organization Name *</span>
+                    <strong className="review-field-val">
+                      {reviewDrawerUser.verificationForm?.entityName || reviewDrawerUser.organization || "—"}
+                    </strong>
+                  </div>
+
+                  <div className="review-field-row">
+                    <span className="review-field-key">CIN / Registration / Tax ID Number *</span>
+                    <strong className="review-field-val monospace">
+                      {reviewDrawerUser.verificationForm?.taxId || "—"}
+                    </strong>
+                  </div>
+
+                  <div className="review-field-row">
+                    <span className="review-field-key">Primary Industry Sector *</span>
+                    <strong className="review-field-val">
+                      {reviewDrawerUser.verificationForm?.industrySector || "—"}
+                    </strong>
+                  </div>
+
+                  <div className="review-field-row">
+                    <span className="review-field-key">Years in Operation / Experience *</span>
+                    <strong className="review-field-val">
+                      {reviewDrawerUser.verificationForm?.yearsExperience || "—"}
+                    </strong>
+                  </div>
+
+                  <div className="review-field-row">
+                    <span className="review-field-key">Official Website or Portfolio URL *</span>
+                    <span className="review-field-val">
+                      {reviewDrawerUser.verificationForm?.websiteUrl ? (
+                        <a
+                          href={reviewDrawerUser.verificationForm.websiteUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="review-link"
+                        >
+                          {reviewDrawerUser.verificationForm.websiteUrl} &nearr;
+                        </a>
+                      ) : "—"}
+                    </span>
+                  </div>
+
+                  <div className="review-field-row">
+                    <span className="review-field-key">Registered Office Address *</span>
+                    <span className="review-field-val">
+                      {reviewDrawerUser.verificationForm?.officeAddress || "—"}
+                    </span>
+                  </div>
+
+                  <div className="review-field-row">
+                    <span className="review-field-key">Operational Overview &amp; Objective Statement *</span>
+                    <p className="review-field-val overview-text">
+                      {reviewDrawerUser.verificationForm?.operationalOverview || "—"}
+                    </p>
+                  </div>
+
+                  <div className="review-field-row">
+                    <span className="review-field-key">Authenticity Declaration Confirmed *</span>
+                    <strong className="review-field-val highlight-green">
+                      {reviewDrawerUser.verificationForm?.confirmedAccurate ? "✓ Confirmed & Accepted by Applicant" : "No"}
+                    </strong>
+                  </div>
+                </div>
+              </div>
+
+              {/* Uploaded Documents & Credentials */}
+              <div className="review-docs-section">
+                <h4 className="review-section-heading">
+                  UPLOADED DOCUMENTS &amp; CREDENTIALS (2)
+                </h4>
+                <div className="review-docs-list">
+                  {/* Doc 1 */}
+                  <div className="review-doc-card">
+                    <div className="review-doc-icon">📄</div>
+                    <div className="review-doc-details">
+                      <strong>Representative ID Document</strong>
+                      <span>{reviewDrawerUser.verificationForm?.idDocumentName || "Primary Representative Identity Proof"}</span>
+                    </div>
+                    {reviewDrawerUser.verificationForm?.idDocument ? (
+                      <a
+                        href={
+                          reviewDrawerUser.verificationForm.idDocument.startsWith("http")
+                            ? reviewDrawerUser.verificationForm.idDocument
+                            : `${getActiveServerOrigin()}${reviewDrawerUser.verificationForm.idDocument}`
+                        }
+                        target="_blank"
+                        rel="noreferrer"
+                        className="review-doc-btn"
+                      >
+                        View &nearr;
+                      </a>
+                    ) : (
+                      <span className="review-doc-missing">Missing</span>
+                    )}
+                  </div>
+
+                  {/* Doc 2 */}
+                  <div className="review-doc-card">
+                    <div className="review-doc-icon">📄</div>
+                    <div className="review-doc-details">
+                      <strong>Certificate of Incorporation / Registration Proof</strong>
+                      <span>{reviewDrawerUser.verificationForm?.incorporationDocName || "Entity Registration Certificate"}</span>
+                    </div>
+                    {reviewDrawerUser.verificationForm?.incorporationDoc ? (
+                      <a
+                        href={
+                          reviewDrawerUser.verificationForm.incorporationDoc.startsWith("http")
+                            ? reviewDrawerUser.verificationForm.incorporationDoc
+                            : `${getActiveServerOrigin()}${reviewDrawerUser.verificationForm.incorporationDoc}`
+                        }
+                        target="_blank"
+                        rel="noreferrer"
+                        className="review-doc-btn"
+                      >
+                        View &nearr;
+                      </a>
+                    ) : (
+                      <span className="review-doc-missing">Missing</span>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* Audit Trail & Decision History */}
+              <div className="review-audit-section">
+                <h4 className="review-section-heading">
+                  AUDIT TRAIL &amp; DECISION HISTORY
+                </h4>
+                <div className="review-audit-list">
+                  {(reviewDrawerUser.auditTrail || []).length > 0 ? (
+                    reviewDrawerUser.auditTrail.map((item, idx) => (
+                      <div key={idx} className="review-audit-item">
+                        <div className="review-audit-dot" />
+                        <div className="review-audit-info">
+                          <div className="review-audit-head">
+                            <strong className="review-audit-action">{item.action}</strong>
+                            <span className="review-audit-by">by {item.performedBy || "System"}</span>
+                            <span className="review-audit-time">{formatDate(item.timestamp)}</span>
+                          </div>
+                          {item.details && <p className="review-audit-desc">{item.details}</p>}
+                        </div>
+                      </div>
+                    ))
+                  ) : (
+                    <span className="review-subtext">No prior audit logs recorded.</span>
+                  )}
+                </div>
+              </div>
+
+              {/* Review Feedback / Notes */}
+              <div className="review-notes-section">
+                <label className="review-notes-label">
+                  Reviewer Notes / Feedback (Required when requesting changes or rejecting):
+                </label>
+                <textarea
+                  className="review-notes-textarea"
+                  rows={2}
+                  placeholder="Provide guidance or feedback for applicant..."
+                  value={reviewNotes}
+                  onChange={(e) => setReviewNotes(e.target.value)}
+                />
+              </div>
+            </div>
+
+            {/* Drawer Bottom Actions */}
+            <div className="review-drawer-footer">
+              <div className="review-drawer-left-actions">
+                <button
+                  type="button"
+                  className="btn-review-changes"
+                  disabled={reviewActionLoading}
+                  onClick={() => handleReviewAction("request_changes")}
+                >
+                  ⚠️ Request Changes
+                </button>
+                <button
+                  type="button"
+                  className="btn-review-reject"
+                  disabled={reviewActionLoading}
+                  onClick={() => handleReviewAction("reject")}
+                >
+                  ⛔ Reject
+                </button>
+              </div>
+
+              <button
+                type="button"
+                className="btn-review-approve"
+                disabled={reviewActionLoading}
+                onClick={() => handleReviewAction("approve")}
+              >
+                {reviewActionLoading ? "Processing…" : "✅ Approve Access &rarr;"}
               </button>
             </div>
           </div>

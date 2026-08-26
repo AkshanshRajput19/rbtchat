@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { DEFAULT_CONFIG, useFrontendConfig } from "../frontendConfig";
+import { useToast } from "../context/ToastContext";
 import "./FrontEnd.css";
 
 const SECTION_LABELS = {
@@ -23,6 +24,7 @@ function FrontEnd() {
   const [activeSection, setActiveSection] = useState("pricing");
   const [showSavedToast, setShowSavedToast] = useState(false);
   const [previewCycle, setPreviewCycle] = useState("monthly");
+  const toast = useToast();
 
   const sectionKeys = useMemo(() => Object.keys(SECTION_LABELS), []);
 
@@ -39,15 +41,25 @@ function FrontEnd() {
   const handleSave = () => {
     setConfig((current) => ({ ...current }));
     setShowSavedToast(true);
+    toast.success("Frontend configuration saved and live on landing page!", "Configuration Saved");
     setTimeout(() => {
       setShowSavedToast(false);
     }, 3000);
   };
 
-  const handleReset = () => {
-    if (window.confirm("Are you sure you want to reset all frontend settings to defaults?")) {
+  const handleReset = async () => {
+    const confirmed = await toast.confirm({
+      title: "Reset Configuration",
+      message: "Are you sure you want to reset all frontend settings to their factory defaults?",
+      confirmText: "Reset Defaults",
+      cancelText: "Cancel",
+      isDanger: true,
+    });
+
+    if (confirmed) {
       resetConfig();
       setShowSavedToast(true);
+      toast.info("All landing page settings have been reset to default values.", "Settings Reset");
       setTimeout(() => {
         setShowSavedToast(false);
       }, 3000);
@@ -86,16 +98,27 @@ function FrontEnd() {
       featured: false,
     });
     updateSection("pricing", { plans: currentPlans });
+    toast.success("New pricing plan tier added.", "Plan Created");
   };
 
-  const deletePlan = (index) => {
+  const deletePlan = async (index) => {
     const currentPlans = [...getPlans()];
     if (currentPlans.length <= 1) {
-      alert("You must keep at least one pricing plan.");
+      toast.warning("You must keep at least one pricing plan.", "Cannot Delete");
       return;
     }
-    currentPlans.splice(index, 1);
-    updateSection("pricing", { plans: currentPlans });
+    const confirmed = await toast.confirm({
+      title: "Delete Plan Tier",
+      message: `Are you sure you want to delete "${currentPlans[index]?.name || "this plan"}"?`,
+      confirmText: "Delete Plan",
+      cancelText: "Cancel",
+      isDanger: true,
+    });
+    if (confirmed) {
+      currentPlans.splice(index, 1);
+      updateSection("pricing", { plans: currentPlans });
+      toast.info("Pricing plan deleted.", "Plan Removed");
+    }
   };
 
   const renderSectionForm = () => {

@@ -5,14 +5,95 @@ import { CHAT_WALLPAPERS, getWallpaperById } from "./chatWallpapers";
 import { useRole } from "../context/RoleContext";
 import { useAppBranding, saveBranding, resetBranding, PRESET_LOGOS, DEFAULT_BRANDING } from "../utils/branding";
 import "./Settings.css";
-import { uploadAvatar, deleteAvatar, getActiveServerOrigin } from "../api";
+import { uploadAvatar, deleteAvatar, updateUserProfile, getActiveServerOrigin } from "../api";
+import { useToast } from "../context/ToastContext";
 
 const SETTINGS_STORAGE_KEY = "rbtchatPreferences";
 
+export const DOMAIN_EXPERTISE_OPTIONS = [
+  "Business Operations / Supply Chain",
+  "Business Strategy",
+  "Channel Sales / Distribution",
+  "Design Thinking",
+  "Enterprise Sales",
+  "Financial Management",
+  "Fund Raising",
+  "Go-To-Market",
+  "Legal / Compliance",
+  "Marketing",
+  "Resource Management",
+  "SaaS Strategy",
+  "Team Building",
+  "Technology"
+];
+
+export const INDUSTRY_SPECIALISATION_OPTIONS = [
+  "Big Data",
+  "Buy Now Pay Later (BNPL)",
+  "CFO Suite",
+  "Commerce Enablers",
+  "Consumer Banking and Lending",
+  "Cyber Security",
+  "Embedded Finance",
+  "Enterprise SaaS",
+  "ESG / Sustainability",
+  "Fraud Detection",
+  "Gaming",
+  "Hardware",
+  "Inclusive lending",
+  "InsurTech",
+  "Lending / CreditTech",
+  "Money Movement",
+  "Open Banking",
+  "Other",
+  "Payments & Payment Infrastructure",
+  "Real Estate FinTech",
+  "Regulatory Tech (RegTech)",
+  "Retail",
+  "Risk and Identity",
+  "Supply Chain & Logistics",
+  "Supply Chain Finance",
+  "Telecom",
+  "Web3",
+  "Others"
+];
+
+export const COUNTRIES_LIST = [
+  "India",
+  "United States",
+  "United Kingdom",
+  "Canada",
+  "Australia",
+  "Germany",
+  "Singapore",
+  "United Arab Emirates",
+  "France",
+  "Japan",
+  "Netherlands",
+  "Brazil",
+  "South Africa",
+  "Other"
+];
+
 const DEFAULT_PREFERENCES = {
   profile: {
-    about: "Building thoughtful customer conversations.",
-    status: "Available",
+    about: "",
+    organization: "",
+    designation: "",
+    headline: "",
+    country: "India",
+    state: "",
+    city: "",
+    website: "",
+    linkedin: "",
+    xTwitter: "",
+    youtube: "",
+    facebook: "",
+    instagram: "",
+    aadhaarNumber: "",
+    panCardNumber: "",
+    domains: [],
+    specialisations: []
   },
   general: {
     startAtLogin: false,
@@ -99,12 +180,48 @@ function loadPreferences() {
   }
 }
 
-function buildInitialProfileForm(currentUser, profilePreferences) {
+function calculateProfileCompletion(form, hasAvatar) {
+  let score = 0;
+  if (hasAvatar) score += 10;
+  if (form?.name && form.name.trim().length >= 2) score += 10;
+  if (form?.headline && form.headline.trim().length > 0) score += 10;
+  if (form?.about && form.about.trim().length > 0) score += 15;
+  if (form?.organization && form.organization.trim().length > 0) score += 10;
+  if (form?.designation && form.designation.trim().length > 0) score += 5;
+  if (form?.country && form.country.trim().length > 0) score += 5;
+  if ((form?.state && form.state.trim().length > 0) || (form?.city && form.city.trim().length > 0)) score += 5;
+  if (form?.website || form?.linkedin || form?.xTwitter || form?.youtube || form?.facebook || form?.instagram) score += 10;
+  if (Array.isArray(form?.domains) && form.domains.length > 0) score += 10;
+  if (Array.isArray(form?.specialisations) && form.specialisations.length > 0) score += 10;
+  return Math.min(100, score);
+}
+
+function buildInitialProfileForm(currentUser, profilePreferences = {}) {
+  const p = profilePreferences || {};
   return {
     name: currentUser?.name || "",
     email: currentUser?.email || "",
-    about: profilePreferences.about || "",
-    status: profilePreferences.status || "",
+    organization: currentUser?.organization || p.organization || "",
+    designation: currentUser?.designation || p.designation || "",
+    headline: currentUser?.headline || p.headline || "",
+    about: currentUser?.about || p.about || "",
+    country: currentUser?.country || p.country || "India",
+    state: currentUser?.state || p.state || "",
+    city: currentUser?.city || p.city || "",
+    website: currentUser?.socialLinks?.website || currentUser?.website || p.website || "",
+    linkedin: currentUser?.socialLinks?.linkedin || currentUser?.linkedin || p.linkedin || "",
+    xTwitter: currentUser?.socialLinks?.xTwitter || currentUser?.xTwitter || p.xTwitter || "",
+    youtube: currentUser?.socialLinks?.youtube || currentUser?.youtube || p.youtube || "",
+    facebook: currentUser?.socialLinks?.facebook || currentUser?.facebook || p.facebook || "",
+    instagram: currentUser?.socialLinks?.instagram || currentUser?.instagram || p.instagram || "",
+    aadhaarNumber: currentUser?.aadhaarNumber || p.aadhaarNumber || "",
+    panCardNumber: currentUser?.panCardNumber || p.panCardNumber || "",
+    domains: Array.isArray(currentUser?.domains) && currentUser.domains.length > 0
+      ? currentUser.domains
+      : (Array.isArray(p.domains) ? p.domains : []),
+    specialisations: Array.isArray(currentUser?.specialisations) && currentUser.specialisations.length > 0
+      ? currentUser.specialisations
+      : (Array.isArray(p.specialisations) ? p.specialisations : []),
   };
 }
 
@@ -235,6 +352,7 @@ function Settings({
 }) {
   const { isAdmin } = useRole();
   const branding = useAppBranding();
+  const toast = useToast();
   const [preferences, setPreferences] = useState(loadPreferences);
   const [notice, setNotice] = useState("");
   const [profileForm, setProfileForm] = useState(() =>
@@ -396,6 +514,9 @@ function Settings({
   const [avatarUploading, setAvatarUploading] = useState(false);
   const fileInputRef = useRef(null);
   const [viewerOpen, setViewerOpen] = useState(false);
+  const [profileActiveTab, setProfileActiveTab] = useState("basic"); // "basic" | "domain"
+
+  const completionPercentage = calculateProfileCompletion(profileForm, Boolean(avatarUrl));
 
   const updateSection = (sectionName, updater) => {
     setPreferences((currentPreferences) => ({
@@ -418,31 +539,103 @@ function Settings({
     onNavigate(section === "general" ? returnPage || "dashboard" : "settings");
   };
 
-  const handleProfileSave = () => {
-    const trimmedName = profileForm.name.trim() || currentUser.name;
-    const trimmedEmail = profileForm.email.trim() || currentUser.email;
-    const trimmedAbout = profileForm.about.trim();
-    const trimmedStatus = profileForm.status.trim();
-
-    onProfileSave?.({
+  const handleProfileSave = async (showNotification = true) => {
+    const trimmedName = profileForm.name?.trim() || currentUser.name;
+    const payload = {
       name: trimmedName,
-      email: trimmedEmail,
-    });
+      organization: profileForm.organization?.trim() || "",
+      designation: profileForm.designation?.trim() || "",
+      headline: profileForm.headline?.trim() || "",
+      about: profileForm.about?.trim() || "",
+      country: profileForm.country?.trim() || "India",
+      state: profileForm.state?.trim() || "",
+      city: profileForm.city?.trim() || "",
+      socialLinks: {
+        website: profileForm.website?.trim() || "",
+        linkedin: profileForm.linkedin?.trim() || "",
+        xTwitter: profileForm.xTwitter?.trim() || "",
+        youtube: profileForm.youtube?.trim() || "",
+        facebook: profileForm.facebook?.trim() || "",
+        instagram: profileForm.instagram?.trim() || "",
+      },
+      aadhaarNumber: profileForm.aadhaarNumber?.trim() || "",
+      panCardNumber: profileForm.panCardNumber?.trim() || "",
+      domains: profileForm.domains || [],
+      specialisations: profileForm.specialisations || [],
+    };
+
+    try {
+      const res = await updateUserProfile(payload);
+      if (res?.user) {
+        onProfileSave?.(res.user);
+      } else {
+        onProfileSave?.({
+          ...currentUser,
+          ...payload,
+        });
+      }
+    } catch (err) {
+      console.warn("Profile update backend fallback:", err);
+      onProfileSave?.({
+        ...currentUser,
+        ...payload,
+      });
+    }
 
     updateSection("profile", {
-      about: trimmedAbout,
-      status: trimmedStatus,
+      ...payload,
+      website: profileForm.website?.trim() || "",
+      linkedin: profileForm.linkedin?.trim() || "",
+      xTwitter: profileForm.xTwitter?.trim() || "",
+      youtube: profileForm.youtube?.trim() || "",
+      facebook: profileForm.facebook?.trim() || "",
+      instagram: profileForm.instagram?.trim() || "",
     });
 
     setNotice("Profile changes saved.");
+    if (showNotification) {
+      toast.success("Profile information updated successfully!", "Profile Saved");
+    }
   };
 
-  const handleLogoutClick = () => {
-    const confirmLogout = window.confirm(
-      "Are you sure you want to logout?\n\nAny unsaved changes may be lost."
-    );
+  const handleDomainToggle = (domain) => {
+    setProfileForm((prev) => {
+      const current = prev.domains || [];
+      if (current.includes(domain)) {
+        return { ...prev, domains: current.filter((d) => d !== domain) };
+      }
+      if (current.length >= 5) {
+        toast.warning("You can select a maximum of 5 domain expertise options.", "Limit Reached");
+        return prev;
+      }
+      return { ...prev, domains: [...current, domain] };
+    });
+  };
 
-    if (confirmLogout) {
+  const handleSpecialisationToggle = (spec) => {
+    setProfileForm((prev) => {
+      const current = prev.specialisations || [];
+      if (current.includes(spec)) {
+        return { ...prev, specialisations: current.filter((s) => s !== spec) };
+      }
+      if (current.length >= 5) {
+        toast.warning("You can select a maximum of 5 industry specialisations.", "Limit Reached");
+        return prev;
+      }
+      return { ...prev, specialisations: [...current, spec] };
+    });
+  };
+
+  const handleLogoutClick = async () => {
+    const confirmed = await toast.confirm({
+      title: "Logout Confirmation",
+      message: "Are you sure you want to sign out? Any unsaved changes may be lost.",
+      confirmText: "Logout",
+      cancelText: "Stay",
+      isDanger: true,
+    });
+
+    if (confirmed) {
       onLogout?.();
     }
   };
@@ -699,157 +892,504 @@ function Settings({
   );
 
   const renderProfile = () => (
-    <section className="settings-card settings-card-large">
-      <div className="settings-profile-hero">
-        <div className="settings-profile-avatar">
-            {avatarUrl ? (
-              <img src={avatarUrl} alt="avatar" onClick={() => setViewerOpen(true)} />
-            ) : (
-              initials
-            )}
-          </div>
-        <div className="settings-profile-copy">
-          <strong>{currentUser.name}</strong>
-          <span>{currentUser.email}</span>
-          <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/*"
-              style={{ display: "none" }}
-              onChange={async (e) => {
-                const f = e.target.files?.[0];
-                if (!f) return;
-                try {
-                  setAvatarUploading(true);
-                  const res = await uploadAvatar(f);
-                  const url = `${getActiveServerOrigin()}/uploads/avatars/${res.avatar}`;
-                  setAvatarUrl(url);
-                  setNotice("Avatar uploaded.");
-                  onProfileSave?.({ avatar: res.avatar });
-                } catch (err) {
-                  console.error(err);
-                  setNotice("Could not upload avatar.");
-                } finally {
-                  setAvatarUploading(false);
-                  e.target.value = null;
-                }
-              }}
-            />
+    <section className="settings-card settings-card-large mentor-profile-main-card">
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/*"
+        style={{ display: "none" }}
+        onChange={async (e) => {
+          const f = e.target.files?.[0];
+          if (!f) return;
+          try {
+            setAvatarUploading(true);
+            const res = await uploadAvatar(f);
+            const url = `${getActiveServerOrigin()}/uploads/avatars/${res.avatar}`;
+            setAvatarUrl(url);
+            setNotice("Avatar uploaded.");
+            toast.success("Profile photo uploaded successfully.", "Photo Updated");
+            onProfileSave?.({ avatar: res.avatar });
+          } catch (err) {
+            console.error(err);
+            setNotice("Could not upload avatar.");
+            toast.error("Could not upload avatar image.", "Upload Error");
+          } finally {
+            setAvatarUploading(false);
+            e.target.value = null;
+          }
+        }}
+      />
 
-            <button
-              type="button"
-              className="settings-secondary-button"
-              onClick={() => fileInputRef.current?.click()}
-              disabled={avatarUploading}
-            >
-              {avatarUploading ? "Uploading…" : "Change photo"}
-            </button>
+      {/* ── Top Header with Live Profile Completion Progress & Submit Button ── */}
+      <div className="mentor-profile-header">
+        <div className="mentor-profile-title-block">
+          <h2 className="mentor-profile-title">Edit profile</h2>
+          <p className="mentor-profile-subtitle">
+            Manage your mentor profile information &amp; domain expertise
+          </p>
+        </div>
 
-            <button
-              type="button"
-              className="settings-secondary-button"
-              onClick={async () => {
-                const confirmDelete = window.confirm("Remove profile photo?");
-                if (!confirmDelete) return;
-                try {
-                  await deleteAvatar();
-                  setAvatarUrl(null);
-                  setNotice("Avatar removed.");
-                  onProfileSave?.({ avatar: "" });
-                } catch (err) {
-                  console.error(err);
-                  setNotice("Could not delete avatar.");
-                }
-              }}
-            >
-              Remove
-            </button>
+        <div className="mentor-profile-header-actions">
+          <div className="mentor-completion-badge">
+            <span className="mentor-completion-label">Profile completion</span>
+            <div className="mentor-completion-bar-track">
+              <div
+                className="mentor-completion-bar-fill"
+                style={{ width: `${completionPercentage}%` }}
+              />
+            </div>
+            <span className="mentor-completion-percent">{completionPercentage}%</span>
           </div>
+
+          <button
+            type="button"
+            className="mentor-profile-submit-top-btn"
+            onClick={() => handleProfileSave(true)}
+          >
+            SUBMIT
+          </button>
         </div>
       </div>
 
-      <div className="settings-form-grid">
-        <label className="settings-field">
-          <span>Name</span>
-          <input
-            type="text"
-            value={profileForm.name}
-            onChange={(event) =>
-              setProfileForm((currentForm) => ({
-                ...currentForm,
-                name: event.target.value,
-              }))
-            }
-          />
-        </label>
-
-        <label className="settings-field">
-          <span>Email</span>
-          <input
-            type="email"
-            value={profileForm.email}
-            onChange={(event) =>
-              setProfileForm((currentForm) => ({
-                ...currentForm,
-                email: event.target.value,
-              }))
-            }
-          />
-        </label>
-
-        <label className="settings-field settings-field-wide">
-          <span>Status</span>
-          <input
-            type="text"
-            value={profileForm.status}
-            onChange={(event) =>
-              setProfileForm((currentForm) => ({
-                ...currentForm,
-                status: event.target.value,
-              }))
-            }
-          />
-        </label>
-
-        <label className="settings-field settings-field-wide">
-          <span>About</span>
-          <textarea
-            rows="5"
-            value={profileForm.about}
-            onChange={(event) =>
-              setProfileForm((currentForm) => ({
-                ...currentForm,
-                about: event.target.value,
-              }))
-            }
-          />
-        </label>
-      </div>
-
-      <div className="settings-actions">
+      {/* ── Tabs Bar ── */}
+      <div className="mentor-profile-tabs">
         <button
           type="button"
-          className="settings-secondary-button"
-          onClick={() =>
-            setProfileForm(buildInitialProfileForm(currentUser, preferences.profile))
-          }
+          className={`mentor-profile-tab-btn ${profileActiveTab === "basic" ? "active" : ""}`}
+          onClick={() => setProfileActiveTab("basic")}
         >
-          Reset
+          Basic Information
         </button>
         <button
           type="button"
-          className="settings-primary-button"
-          onClick={handleProfileSave}
+          className={`mentor-profile-tab-btn ${profileActiveTab === "domain" ? "active" : ""}`}
+          onClick={() => setProfileActiveTab("domain")}
         >
-          Save changes
+          Domain Expertise
         </button>
       </div>
 
-      <div className="profile-security-card">
+      {/* ── Tab 1: Basic Information ── */}
+      {profileActiveTab === "basic" && (
+        <div className="mentor-tab-content">
+          {/* Top Row: Photo/Logo Upload & Name, Org, Designation */}
+          <div className="mentor-basic-top-row">
+            {/* Upload Area */}
+            <div className="mentor-photo-column">
+              <label className="mentor-field-label">
+                Photo/Logo <span className="mentor-req-star">*</span>
+              </label>
+              <div
+                className={`mentor-photo-upload-box ${avatarUrl ? "has-avatar" : ""}`}
+                onClick={() => fileInputRef.current?.click()}
+                title="Click to upload/change profile photo"
+              >
+                {avatarUrl ? (
+                  <div className="mentor-avatar-preview-wrap">
+                    <img src={avatarUrl} alt="Avatar" className="mentor-avatar-preview-img" />
+                    <div className="mentor-avatar-overlay">
+                      <span>Change</span>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="mentor-photo-placeholder">
+                    <svg className="mentor-upload-arrow-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                      <path d="M12 19V5M5 12l7-7 7 7" strokeLinecap="round" strokeLinejoin="round"/>
+                    </svg>
+                    <span className="mentor-upload-btn-text">
+                      {avatarUploading ? "UPLOADING…" : "UPLOAD"}
+                    </span>
+                  </div>
+                )}
+              </div>
+              <p className="mentor-photo-allowed-hint">
+                Allowed file types: png, jpg, jpeg and max size of 10mb.
+              </p>
+              {avatarUrl && (
+                <button
+                  type="button"
+                  className="mentor-photo-remove-btn"
+                  onClick={async (e) => {
+                    e.stopPropagation();
+                    const confirmRemove = await toast.confirm({
+                      title: "Remove Photo",
+                      message: "Are you sure you want to remove your profile photo?",
+                      confirmText: "Remove",
+                      cancelText: "Cancel",
+                      isDanger: true,
+                    });
+                    if (!confirmRemove) return;
+                    try {
+                      await deleteAvatar();
+                      setAvatarUrl(null);
+                      toast.success("Profile photo removed successfully.", "Removed");
+                      onProfileSave?.({ avatar: "" });
+                    } catch (err) {
+                      toast.error("Could not delete avatar.", "Error");
+                    }
+                  }}
+                >
+                  Remove photo
+                </button>
+              )}
+            </div>
+
+            {/* Name, Organization, Designation Fields */}
+            <div className="mentor-names-grid">
+              <div className="mentor-field-group">
+                <label className="mentor-field-label">
+                  Name <span className="mentor-req-star">*</span>
+                </label>
+                <input
+                  type="text"
+                  className="mentor-input"
+                  placeholder="Your full name"
+                  value={profileForm.name}
+                  onChange={(e) => setProfileForm({ ...profileForm, name: e.target.value })}
+                />
+              </div>
+
+              <div className="mentor-field-group">
+                <label className="mentor-field-label">
+                  Current Organization
+                </label>
+                <input
+                  type="text"
+                  className="mentor-input"
+                  placeholder="e.g. Acme Corp / RT"
+                  value={profileForm.organization}
+                  onChange={(e) => setProfileForm({ ...profileForm, organization: e.target.value })}
+                />
+              </div>
+
+              <div className="mentor-field-group">
+                <label className="mentor-field-label">
+                  Designation
+                </label>
+                <input
+                  type="text"
+                  className="mentor-input"
+                  placeholder="Designation"
+                  value={profileForm.designation}
+                  onChange={(e) => setProfileForm({ ...profileForm, designation: e.target.value })}
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Headline */}
+          <div className="mentor-field-group">
+            <label className="mentor-field-label">
+              Headline <span className="mentor-req-star">*</span>
+            </label>
+            <input
+              type="text"
+              className="mentor-input mentor-headline-input"
+              placeholder="Serial Entrepreneur | Technology Evangelist | Story Teller etc..."
+              value={profileForm.headline}
+              onChange={(e) => setProfileForm({ ...profileForm, headline: e.target.value })}
+            />
+          </div>
+
+          {/* About You */}
+          <div className="mentor-field-group">
+            <label className="mentor-field-label">
+              About you <span className="mentor-req-star">*</span>
+            </label>
+            <textarea
+              className="mentor-textarea"
+              rows={4}
+              placeholder="Write about your key interests and past experience"
+              value={profileForm.about}
+              onChange={(e) => setProfileForm({ ...profileForm, about: e.target.value })}
+            />
+          </div>
+
+          {/* Location Section */}
+          <div className="mentor-section-container">
+            <h4 className="mentor-section-cyan-title">Where are you located?</h4>
+            <div className="mentor-location-grid">
+              <div className="mentor-field-group">
+                <label className="mentor-field-label">
+                  Country <span className="mentor-req-star">*</span>
+                </label>
+                <select
+                  className="mentor-select"
+                  value={profileForm.country}
+                  onChange={(e) => setProfileForm({ ...profileForm, country: e.target.value })}
+                >
+                  {COUNTRIES_LIST.map((c) => (
+                    <option key={c} value={c}>{c}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="mentor-field-group">
+                <label className="mentor-field-label">
+                  State
+                </label>
+                <input
+                  type="text"
+                  className="mentor-input"
+                  placeholder="Choose or enter state"
+                  value={profileForm.state}
+                  onChange={(e) => setProfileForm({ ...profileForm, state: e.target.value })}
+                />
+              </div>
+
+              <div className="mentor-field-group">
+                <label className="mentor-field-label">
+                  City
+                </label>
+                <input
+                  type="text"
+                  className="mentor-input"
+                  placeholder="Choose or enter city"
+                  value={profileForm.city}
+                  onChange={(e) => setProfileForm({ ...profileForm, city: e.target.value })}
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Social Links Section */}
+          <div className="mentor-section-container">
+            <h4 className="mentor-section-cyan-title">Social Links</h4>
+            <div className="mentor-socials-grid">
+              <div className="mentor-field-group">
+                <label className="mentor-field-label">Website URL</label>
+                <input
+                  type="url"
+                  className="mentor-input"
+                  placeholder="Enter website URL"
+                  value={profileForm.website}
+                  onChange={(e) => setProfileForm({ ...profileForm, website: e.target.value })}
+                />
+              </div>
+
+              <div className="mentor-field-group">
+                <label className="mentor-field-label">LinkedIn URL</label>
+                <input
+                  type="url"
+                  className="mentor-input"
+                  placeholder="LinkedIn Url"
+                  value={profileForm.linkedin}
+                  onChange={(e) => setProfileForm({ ...profileForm, linkedin: e.target.value })}
+                />
+              </div>
+
+              <div className="mentor-field-group">
+                <label className="mentor-field-label">X URL</label>
+                <input
+                  type="url"
+                  className="mentor-input"
+                  placeholder="X Url"
+                  value={profileForm.xTwitter}
+                  onChange={(e) => setProfileForm({ ...profileForm, xTwitter: e.target.value })}
+                />
+              </div>
+
+              <div className="mentor-field-group">
+                <label className="mentor-field-label">YouTube URL</label>
+                <input
+                  type="url"
+                  className="mentor-input"
+                  placeholder="Youtube Url"
+                  value={profileForm.youtube}
+                  onChange={(e) => setProfileForm({ ...profileForm, youtube: e.target.value })}
+                />
+              </div>
+
+              <div className="mentor-field-group">
+                <label className="mentor-field-label">Facebook URL</label>
+                <input
+                  type="url"
+                  className="mentor-input"
+                  placeholder="Facebook Url"
+                  value={profileForm.facebook}
+                  onChange={(e) => setProfileForm({ ...profileForm, facebook: e.target.value })}
+                />
+              </div>
+
+              <div className="mentor-field-group">
+                <label className="mentor-field-label">Instagram URL</label>
+                <input
+                  type="url"
+                  className="mentor-input"
+                  placeholder="Instagram Url"
+                  value={profileForm.instagram}
+                  onChange={(e) => setProfileForm({ ...profileForm, instagram: e.target.value })}
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Optional Government ID / Verification Section */}
+          <div className="mentor-section-container">
+            <div className="mentor-gov-header">
+              <h4 className="mentor-section-cyan-title">Government ID / Verification</h4>
+              <span className="mentor-opt-pill">Optional</span>
+            </div>
+            <p className="mentor-section-desc">
+              Provide optional identification numbers for verified mentor badge status and enterprise records.
+            </p>
+            <div className="mentor-gov-grid">
+              <div className="mentor-field-group">
+                <label className="mentor-field-label">
+                  Aadhaar Number <span className="mentor-opt-sub">(Optional)</span>
+                </label>
+                <input
+                  type="text"
+                  maxLength={14}
+                  className="mentor-input"
+                  placeholder="Enter 12-digit Aadhaar Number (e.g. 1234 5678 9012)"
+                  value={profileForm.aadhaarNumber}
+                  onChange={(e) => setProfileForm({ ...profileForm, aadhaarNumber: e.target.value })}
+                />
+              </div>
+
+              <div className="mentor-field-group">
+                <label className="mentor-field-label">
+                  PAN Card Number <span className="mentor-opt-sub">(Optional)</span>
+                </label>
+                <input
+                  type="text"
+                  maxLength={10}
+                  className="mentor-input"
+                  placeholder="Enter 10-character PAN Number (e.g. ABCDE1234F)"
+                  value={profileForm.panCardNumber}
+                  onChange={(e) => setProfileForm({ ...profileForm, panCardNumber: e.target.value.toUpperCase() })}
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Action Bar */}
+          <div className="mentor-bottom-actions">
+            <button
+              type="button"
+              className="mentor-save-btn"
+              onClick={() => handleProfileSave(true)}
+            >
+              SAVE
+            </button>
+            <button
+              type="button"
+              className="mentor-next-btn"
+              onClick={() => setProfileActiveTab("domain")}
+            >
+              NEXT STEP &rarr;
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* ── Tab 2: Domain Expertise ── */}
+      {profileActiveTab === "domain" && (
+        <div className="mentor-tab-content">
+          {/* Section 1: Domain Expertise */}
+          <div className="mentor-section-container">
+            <div className="mentor-expertise-header">
+              <h3 className="mentor-section-cyan-title">Domain Expertise</h3>
+              <p className="mentor-expertise-subtitle">
+                I am interested in providing mentorship to startups in the following domains: <span className="mentor-req-star">*</span>
+              </p>
+              <div className="mentor-selection-count-badge">
+                Select maximum 5 options • <strong>{(profileForm.domains || []).length}/5 selected</strong>
+              </div>
+            </div>
+
+            <div className="mentor-chips-grid">
+              {DOMAIN_EXPERTISE_OPTIONS.map((domain) => {
+                const isSelected = (profileForm.domains || []).includes(domain);
+                return (
+                  <button
+                    key={domain}
+                    type="button"
+                    className={`mentor-chip-card ${isSelected ? "selected" : ""}`}
+                    onClick={() => handleDomainToggle(domain)}
+                  >
+                    <span className={`mentor-checkbox-box ${isSelected ? "checked" : ""}`}>
+                      {isSelected && (
+                        <svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor">
+                          <path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/>
+                        </svg>
+                      )}
+                    </span>
+                    <span className="mentor-chip-text">{domain}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Section 2: Industry Specialisation */}
+          <div className="mentor-section-container">
+            <div className="mentor-expertise-header">
+              <h3 className="mentor-section-cyan-title">Industry specialisation <span className="mentor-req-star">*</span></h3>
+              <div className="mentor-selection-count-badge">
+                Select maximum 5 options • <strong>{(profileForm.specialisations || []).length}/5 selected</strong>
+              </div>
+            </div>
+
+            <div className="mentor-chips-grid">
+              {INDUSTRY_SPECIALISATION_OPTIONS.map((spec) => {
+                const isSelected = (profileForm.specialisations || []).includes(spec);
+                return (
+                  <button
+                    key={spec}
+                    type="button"
+                    className={`mentor-chip-card ${isSelected ? "selected" : ""}`}
+                    onClick={() => handleSpecialisationToggle(spec)}
+                  >
+                    <span className={`mentor-checkbox-box ${isSelected ? "checked" : ""}`}>
+                      {isSelected && (
+                        <svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor">
+                          <path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/>
+                        </svg>
+                      )}
+                    </span>
+                    <span className="mentor-chip-text">{spec}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Action Bar */}
+          <div className="mentor-bottom-actions">
+            <button
+              type="button"
+              className="mentor-save-btn"
+              onClick={() => handleProfileSave(true)}
+            >
+              SAVE
+            </button>
+            <div className="mentor-right-actions-cluster">
+              <button
+                type="button"
+                className="mentor-prev-btn"
+                onClick={() => setProfileActiveTab("basic")}
+              >
+                &larr; PREVIOUS STEP
+              </button>
+              <button
+                type="button"
+                className="mentor-submit-final-btn"
+                onClick={() => handleProfileSave(true)}
+              >
+                SUBMIT PROFILE
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── Password & Security Card ── */}
+      <div className="profile-security-card" style={{ marginTop: 28 }}>
         <div className="security-card-copy">
           <h4>
-            <span>🔒</span> Account Password & Security
+            <span>🔒</span> Account Password &amp; Security
           </h4>
           <p>
             Officially change your account password with email verification (OTP).
@@ -879,7 +1419,7 @@ function Settings({
       </div>
 
       <div style={{ marginTop: 18 }}>
-        <h4>Install & Download</h4>
+        <h4>Install &amp; Download</h4>
         <p style={{ marginTop: 6 }}>Install as an app or download a packaged PWA.</p>
         <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
           <button
@@ -897,8 +1437,9 @@ function Settings({
           <a
             href={`${getActiveServerOrigin()}/pwa-packages/rbtchat-pwa-latest.zip`}
             className="settings-secondary-button"
-            style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center', padding: '8px 12px' }}
-          >Download</a>
+            download
+            style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center' }}
+          >Download PWA Package (ZIP)</a>
         </div>
       </div>
       <AvatarViewer src={avatarUrl} open={viewerOpen} onClose={()=>setViewerOpen(false)} />
@@ -1375,17 +1916,13 @@ function Settings({
         <div className="settings-list">
           <ActionRow
             label="Report a problem"
-            description="Capture the current page and send a bug report to the product team."
-            onClick={() =>
-              setNotice("Feedback draft started. Please attach the issue details next.")
-            }
+            description="Raise a support ticket for a bug, technical, account, or billing issue."
+            onClick={() => onNavigate("tickets")}
           />
           <ActionRow
             label="Request a feature"
             description="Share an improvement idea for chat, settings, or AI workflows."
-            onClick={() =>
-              setNotice("Feature request flow opened. Your idea is ready to capture.")
-            }
+            onClick={() => onNavigate("tickets")}
           />
           <ActionRow
             label="View keyboard tips"

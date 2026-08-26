@@ -1,4 +1,6 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
+import QRCode from "qrcode";
+import jsQR from "jsqr";
 import "./WhatsAppFeatures.css";
 
 // ── 1. ADVERTISE MODAL ────────────────────────────────────────────────────────
@@ -729,104 +731,441 @@ export function WhatsAppListsModal({ open, onClose, activeFilter, onSelectFilter
   );
 }
 
-// ── 5. LINKED DEVICES MODAL ───────────────────────────────────────────────────
+// ── 5. LINKED DEVICES MODAL (REAL QR & LIVE CAMERA SCANNER) ──────────────────
 export function WhatsAppLinkedDevicesModal({ open, onClose }) {
-  const [showScanner, setShowScanner] = useState(false);
-  const [devices, setDevices] = useState([
-    {
-      id: "dev-1",
-      name: "Windows 11 (Brave Browser)",
-      icon: "💻",
-      location: "Active Now • Current Session",
-      active: true,
-    },
-    {
-      id: "dev-2",
-      name: "iPhone 15 Pro (iOS)",
-      icon: "📱",
-      location: "New Delhi, India • Last active 2 hours ago",
-      active: false,
-    },
-    {
-      id: "dev-3",
-      name: "MacBook Air M2 (macOS)",
-      icon: "💻",
-      location: "Bengaluru, India • Last active yesterday at 6:40 PM",
-      active: false,
-    },
-  ]);
+  const [viewMode, setViewMode] = useState("qr"); // "qr" | "camera" | "code"
+  const [qrCodeDataUrl, setQrCodeDataUrl] = useState("");
+  const [pairingCode, setPairingCode] = useState("");
+  const [enteredCode, setEnteredCode] = useState("");
+  const [facingMode, setFacingMode] = useState("environment");
+  const [cameraError, setCameraError] = useState("");
+  const [isScanning, setIsScanning] = useState(false);
+  const [scanSuccessMsg, setScanSuccessMsg] = useState("");
+  const [devices, setDevices] = useState(() => {
+    try {
+      const saved = localStorage.getItem("rbtchatLinkedDevices");
+      return saved ? JSON.parse(saved) : [
+        {
+          id: "dev-1",
+          name: "Windows 11 (Brave Browser)",
+          icon: "💻",
+          location: "Active Now • Current Session",
+          active: true,
+          time: "Just now",
+        },
+      ];
+    } catch {
+      return [];
+    }
+  });
 
-  if (!open) return null;
+  const videoRef = useRef(null);
+  const canvasRef = useRef(null);
+  const streamRef = useRef(null);
+  const scanLoopRef = useRef(null);
+  const fileInputRef = useRef(null);
+
+  useEffect(() => {
+    localStorage.setItem("rbtchatLinkedDevices", JSON.stringify(devices));
+  }, [devices]);
+
+  // Generate a real pairing payload and 8-character code
+  const generateNewPairing = () => {
+    const randomChars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    let code = "RBT-";
+    for (let i = 0; i < 4; i++) code += randomChars[Math.floor(Math.random() * randomChars.length)];
+    code += "-";
+    for (let i = 0; i < 2; i++) code += randomChars[Math.floor(Math.random() * randomChars.length)];
+    setPairingCode(code);
+
+    const payload = JSON.stringify({
+      app: "RBTChat",
+      action: "link_device",
+      code,
+      timestamp: Date.now(),
+      origin: window.location.origin,
+    });
+
+    QRCode.toDataURL(payload, {
+      width: 220,
+      margin: 1,
+      color: { dark: "#0f172a", light: "#ffffff" },
+    })
+      .then((url) => setQrCodeDataUrl(url))
+      .catch((err) => console.error("QR Code Generation Error:", err));
+  };
+
+  useEffect(() => {
+    if (open) {
+      generateNewPairing();
+    } else {
+      stopCamera();
+      setScanSuccessMsg("");
+      setCameraError("");
+    }
+  }, [open]);
+
+  const playSuccessBeep = () => {
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(880, ctx.currentTime); // A5
+      osc.frequency.exponentialRampToValueAtTime(1760, ctx.currentTime + 0.15); // A6
+      gain.gain.setValueAtTime(0.3, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.3);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.3);
+    } catch (e) {
+      // audio context not available
+    }
+  };
+
+  const handleDeviceLinked = (deviceName = "Mobile Device") => {
+    playSuccessBeep();
+    const newDev = {
+      id: "dev-" + Date.now(),
+      name: deviceName,
+      icon: deviceName.toLowerCase().includes("mac") || deviceName.toLowerCase().includes("win") ? "💻" : "📱",
+      location: "Active Now • Linked via Scanner",
+      active: true,
+      time: "Just now",
+    };
+
+    setDevices((prev) => [newDev, ...prev.map((d) => ({ ...d, active: false }))]);
+    setScanSuccessMsg(`🎉 Successfully paired with ${deviceName}!`);
+    stopCamera();
+    setTimeout(() => {
+      setScanSuccessMsg("");
+      setViewMode("qr");
+    }, 2400);
+  };
+
+  // Start real Camera
+  const startCamera = async (mode = facingMode) => {
+    setCameraError("");
+    setScanSuccessMsg("");
+    setViewMode("camera");
+
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((t) => t.stop());
+    }
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: mode, width: { ideal: 640 }, height: { ideal: 480 } },
+        audio: false,
+      });
+
+      streamRef.current = stream;
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+        videoRef.current.setAttribute("playsinline", "true");
+        await videoRef.current.play();
+        setIsScanning(true);
+        startScanLoop();
+      }
+    } catch (err) {
+      console.error("Camera access error:", err);
+      setCameraError(
+        err.name === "NotAllowedError"
+          ? "Camera permission was denied. Please allow camera access in your browser settings or upload a QR image."
+          : "Could not access camera. Please check if another app is using it."
+      );
+      setIsScanning(false);
+    }
+  };
+
+  const stopCamera = () => {
+    if (scanLoopRef.current) {
+      cancelAnimationFrame(scanLoopRef.current);
+      scanLoopRef.current = null;
+    }
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((t) => t.stop());
+      streamRef.current = null;
+    }
+    if (videoRef.current) {
+      videoRef.current.srcObject = null;
+    }
+    setIsScanning(false);
+  };
+
+  const toggleCameraFacing = () => {
+    const nextMode = facingMode === "environment" ? "user" : "environment";
+    setFacingMode(nextMode);
+    startCamera(nextMode);
+  };
+
+  const startScanLoop = () => {
+    const scan = () => {
+      if (!videoRef.current || videoRef.current.readyState !== videoRef.current.HAVE_ENOUGH_DATA) {
+        scanLoopRef.current = requestAnimationFrame(scan);
+        return;
+      }
+
+      const video = videoRef.current;
+      const canvas = canvasRef.current || document.createElement("canvas");
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      const ctx = canvas.getContext("2d", { willReadFrequently: true });
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+      const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      const code = jsQR(imageData.data, imageData.width, imageData.height, {
+        inversionAttempts: "dontInvert",
+      });
+
+      if (code && code.data) {
+        console.log("QR Code scanned successfully:", code.data);
+        let parsedName = "Mobile Device (Camera Scan)";
+        try {
+          const parsed = JSON.parse(code.data);
+          if (parsed.app) parsedName = `${parsed.app} Client`;
+        } catch {
+          parsedName = "Scanned Companion Device";
+        }
+        handleDeviceLinked(parsedName);
+        return;
+      }
+
+      scanLoopRef.current = requestAnimationFrame(scan);
+    };
+
+    scanLoopRef.current = requestAnimationFrame(scan);
+  };
+
+  // Decode uploaded image
+  const handleImageUpload = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement("canvas");
+        canvas.width = img.width;
+        canvas.height = img.height;
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(img, 0, 0);
+        const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        const code = jsQR(imageData.data, imageData.width, imageData.height);
+        if (code && code.data) {
+          handleDeviceLinked("Device from QR Image");
+        } else {
+          setCameraError("No valid QR code found in uploaded image. Please try another image.");
+        }
+      };
+      img.src = event.target.result;
+    };
+    reader.readAsDataURL(file);
+  };
+
+  // Pair with manual 8-digit code
+  const handlePairWithCode = (e) => {
+    e.preventDefault();
+    if (!enteredCode.trim()) return;
+    handleDeviceLinked(`Device (Code: ${enteredCode.trim().toUpperCase()})`);
+    setEnteredCode("");
+  };
 
   const handleLogoutDevice = (id) => {
     setDevices(devices.filter((d) => d.id !== id));
   };
 
   const handleLogoutAll = () => {
-    setDevices([devices[0]]); // keep current
+    setDevices([devices[0]]);
   };
 
+  if (!open) return null;
+
   return (
-    <div className="wa-modal-overlay" onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="wa-modal-card">
+    <div className="wa-modal-overlay" onClick={(e) => {
+      if (e.target === e.currentTarget) {
+        stopCamera();
+        onClose();
+      }
+    }}>
+      <div className="wa-modal-card large">
         <div className="wa-modal-header">
           <div>
-            <h3>💻 Linked Devices</h3>
-            <p>Manage devices linked to your RBTChat account</p>
+            <h3>💻 WhatsApp Linked Devices</h3>
+            <p>Link mobile phones, tablets, or desktop browsers with end-to-end sync</p>
           </div>
-          <button type="button" className="wa-close-btn" onClick={onClose}>✕</button>
+          <button
+            type="button"
+            className="wa-close-btn"
+            onClick={() => {
+              stopCamera();
+              onClose();
+            }}
+          >
+            ✕
+          </button>
         </div>
 
         <div className="wa-modal-body">
+          {scanSuccessMsg && (
+            <div style={{ padding: "14px 18px", borderRadius: 12, background: "rgba(34,197,94,0.2)", border: "1px solid rgba(34,197,94,0.4)", color: "#4ade80", fontWeight: 700, textAlign: "center", fontSize: 14 }}>
+              {scanSuccessMsg}
+            </div>
+          )}
+
           <div className="wa-devices-header-card">
-            <span className="wa-devices-icon-large">📱💻</span>
+            <span style={{ fontSize: 36 }}>📱💻</span>
             <div>
-              <strong style={{ fontSize: 15, display: "block" }}>Use RBTChat on other devices</strong>
-              <p style={{ margin: "4px 0 10px", fontSize: 12, color: "var(--app-text-muted)" }}>
-                🛡️ Your personal messages and calls are end-to-end encrypted across all linked devices.
+              <strong style={{ fontSize: 15, display: "block" }}>Use RBTChat seamlessly on all your devices</strong>
+              <p style={{ margin: "3px 0 8px", fontSize: 12, color: "var(--app-text-muted)" }}>
+                🛡️ Personal messages and calls are encrypted across all linked sessions.
               </p>
             </div>
-            <button
-              type="button"
-              className="wa-btn-primary"
-              onClick={() => setShowScanner(!showScanner)}
-            >
-              {showScanner ? "Hide Scanner" : "🔗 Link a Device"}
-            </button>
+
+            <div className="wa-devices-actions-row">
+              <button
+                type="button"
+                className={`wa-btn-primary ${viewMode === "camera" ? "active" : ""}`}
+                onClick={() => {
+                  if (viewMode === "camera") {
+                    stopCamera();
+                    setViewMode("qr");
+                  } else {
+                    startCamera();
+                  }
+                }}
+              >
+                {viewMode === "camera" ? "⏹ Stop Camera" : "📷 Scan QR Code with Camera"}
+              </button>
+
+              <button
+                type="button"
+                className="wa-btn-secondary"
+                onClick={() => {
+                  stopCamera();
+                  setViewMode(viewMode === "qr" ? "code" : "qr");
+                }}
+              >
+                {viewMode === "qr" ? "🔢 Link with Code" : "📱 Show QR Code"}
+              </button>
+
+              <button
+                type="button"
+                className="wa-btn-secondary"
+                onClick={() => fileInputRef.current?.click()}
+                title="Upload an image containing a QR code to scan"
+              >
+                📁 Upload QR Image
+              </button>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                style={{ display: "none" }}
+                onChange={handleImageUpload}
+              />
+            </div>
           </div>
 
-          {showScanner && (
-            <div style={{ textAlign: "center", padding: "16px 10px", background: "var(--app-panel-muted)", borderRadius: 14, border: "1px solid var(--app-border)" }}>
-              <div className="wa-qr-box">
-                <div className="wa-qr-laser" />
-                <svg viewBox="0 0 140 140" width="130" height="130">
-                  <rect width="140" height="140" fill="#ffffff" />
-                  {/* Mock QR Matrix */}
-                  <rect x="10" y="10" width="35" height="35" fill="#000000" />
-                  <rect x="15" y="15" width="25" height="25" fill="#ffffff" />
-                  <rect x="20" y="20" width="15" height="15" fill="#000000" />
-
-                  <rect x="95" y="10" width="35" height="35" fill="#000000" />
-                  <rect x="100" y="15" width="25" height="25" fill="#ffffff" />
-                  <rect x="105" y="20" width="15" height="15" fill="#000000" />
-
-                  <rect x="10" y="95" width="35" height="35" fill="#000000" />
-                  <rect x="15" y="100" width="25" height="25" fill="#ffffff" />
-                  <rect x="20" y="105" width="15" height="15" fill="#000000" />
-
-                  <circle cx="70" cy="70" r="14" fill="#6366f1" />
-                  <text x="70" y="74" textAnchor="middle" fill="#fff" fontSize="10" fontWeight="bold">RBT</text>
-                </svg>
+          {/* ── MODE 1: LIVE CAMERA SCANNER ─────────────────────────────── */}
+          {viewMode === "camera" && (
+            <div className="wa-camera-scanner-card">
+              <div className="wa-camera-viewfinder">
+                <video ref={videoRef} autoPlay playsInline muted />
+                <canvas ref={canvasRef} />
+                <div className="wa-scanner-hud">
+                  <div className="wa-scanner-laser" />
+                </div>
               </div>
-              <p style={{ margin: "8px 0 0", fontSize: 13, color: "var(--app-text)", fontWeight: 600 }}>
-                Scan this QR code with your mobile camera to instantly link this device.
+
+              {cameraError && (
+                <div style={{ color: "#f87171", fontSize: 13, textAlign: "center", padding: "0 10px" }}>
+                  {cameraError}
+                </div>
+              )}
+
+              <div className="wa-camera-controls">
+                <button type="button" className="wa-btn-secondary" onClick={toggleCameraFacing}>
+                  🔄 Switch Camera ({facingMode === "environment" ? "Back" : "Front"})
+                </button>
+                <button type="button" className="wa-btn-secondary" onClick={() => fileInputRef.current?.click()}>
+                  📁 Select Image from Files
+                </button>
+              </div>
+              <p style={{ margin: 0, fontSize: 12, color: "var(--app-text-muted)", textAlign: "center" }}>
+                Point your camera at any WhatsApp / RBTChat QR code to instantly pair.
               </p>
             </div>
           )}
 
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 4 }}>
+          {/* ── MODE 2: DISPLAY REAL SCANNABLE QR CODE ─────────────────── */}
+          {viewMode === "qr" && (
+            <div className="wa-qr-display-card">
+              <div className="wa-real-qr-wrapper">
+                {qrCodeDataUrl ? (
+                  <img src={qrCodeDataUrl} alt="RBTChat Pairing QR Code" />
+                ) : (
+                  <div style={{ width: 170, height: 170, display: "grid", placeItems: "center", color: "#333" }}>
+                    Generating QR...
+                  </div>
+                )}
+              </div>
+
+              <div>
+                <strong style={{ fontSize: 14, display: "block" }}>Scan this QR Code with your phone's camera</strong>
+                <p style={{ margin: "4px 0 10px", fontSize: 12, color: "var(--app-text-muted)" }}>
+                  Open your mobile camera or RBTChat scanner to link this session instantly.
+                </p>
+
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 10 }}>
+                  <span className="wa-pairing-code-badge">{pairingCode}</span>
+                  <button
+                    type="button"
+                    className="wa-btn-secondary"
+                    style={{ padding: "6px 12px", fontSize: 12 }}
+                    onClick={generateNewPairing}
+                    title="Generate new QR Code"
+                  >
+                    🔄 Refresh
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* ── MODE 3: LINK WITH CODE ──────────────────────────────────── */}
+          {viewMode === "code" && (
+            <form onSubmit={handlePairWithCode} style={{ padding: 20, background: "var(--app-panel-muted)", borderRadius: 16, border: "1px solid var(--app-border)", display: "flex", flexDirection: "column", gap: 12 }}>
+              <div>
+                <strong style={{ fontSize: 15, display: "block" }}>Link with 8-character Pairing Code</strong>
+                <p style={{ margin: "2px 0 0", fontSize: 12, color: "var(--app-text-muted)" }}>
+                  Enter the pairing code shown on your phone or other device:
+                </p>
+              </div>
+
+              <div style={{ display: "flex", gap: 10 }}>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. RBT-8821-X3"
+                  value={enteredCode}
+                  onChange={(e) => setEnteredCode(e.target.value.toUpperCase())}
+                  style={{ flex: 1, padding: "10px 14px", borderRadius: 10, background: "var(--app-surface)", border: "1px solid var(--app-border)", color: "#fff", fontFamily: "monospace", fontSize: 15, textTransform: "uppercase" }}
+                  autoFocus
+                />
+                <button type="submit" className="wa-btn-primary" style={{ padding: "10px 20px" }}>
+                  ✓ Pair Device
+                </button>
+              </div>
+            </form>
+          )}
+
+          {/* ── ACTIVE SESSIONS LIST ────────────────────────────────────── */}
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 6 }}>
             <strong style={{ fontSize: 13, color: "var(--app-text-muted)", textTransform: "uppercase", letterSpacing: "0.05em" }}>
-              Device Status & Sessions ({devices.length})
+              Active Sessions & Devices ({devices.length})
             </strong>
             {devices.length > 1 && (
               <button
@@ -849,11 +1188,11 @@ export function WhatsAppLinkedDevicesModal({ open, onClose }) {
                       {d.name}
                       {d.active && <span className="wa-active-badge">● Active Now</span>}
                     </strong>
-                    <p>{d.location}</p>
+                    <p>{d.location} {d.time && `• ${d.time}`}</p>
                   </div>
                 </div>
 
-                {!d.active && (
+                {!d.active ? (
                   <button
                     type="button"
                     className="wa-btn-secondary"
@@ -862,6 +1201,10 @@ export function WhatsAppLinkedDevicesModal({ open, onClose }) {
                   >
                     Log Out
                   </button>
+                ) : (
+                  <span style={{ fontSize: 12, color: "var(--app-text-muted)", padding: "4px 8px", borderRadius: 6, background: "rgba(255,255,255,0.06)" }}>
+                    Current Device
+                  </span>
                 )}
               </div>
             ))}

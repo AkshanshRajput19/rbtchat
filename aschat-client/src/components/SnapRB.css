@@ -1,0 +1,732 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   SNAPRB APP STYLES (HOME TAB)
+═══════════════════════════════════════════════════════════════════════════ */
+
+.snaprb-page-wrapper {
+  position: relative;
+  width: 100%;
+  min-height: 100%;
+  padding: 24px 28px 48px;
+  box-sizing: border-box;
+  overflow-x: hidden;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+/* Floating Logo Button (Logo Only, No Text) */
+.snaprb-zen-bar {
+  position: sticky;
+  top: 14px;
+  z-index: 20;
+  margin-bottom: 16px;
+  align-self: flex-end;
+}
+
+.snaprb-zen-toggle {
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border-radius: 14px;
+  background: rgba(15, 20, 34, 0.85);
+  border: 1.5px solid rgba(236, 72, 153, 0.45);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  box-shadow: 0 4px 20px rgba(236, 72, 153, 0.4);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  transition: all 200ms ease;
+  outline: none;
+}
+
+.snaprb-zen-toggle:hover {
+  background: rgba(236, 72, 153, 0.3);
+  border-color: #ec4899;
+  transform: scale(1.08) translateY(-2px);
+  box-shadow: 0 0 24px rgba(236, 72, 153, 0.7);
+}
+
+.snaprb-zen-toggle:active {
+  transform: scale(0.95);
+}
+
+.snaprb-mini-logo {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  object-fit: cover;
+  display: block;
+}
+
+/* Main SnapRB Glass Container */
+.snaprb-main-container {
+  position: relative;
+  z-index: 5;
+  width: 100%;
+  max-width: 1120px;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  animation: rbtFadeIn 250ms ease;
+}
+
+/* Header */
+.snaprb-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+  padding: 20px 28px;
+  background: rgba(15, 20, 34, 0.78);
+  border: 1.5px solid rgba(236, 72, 153, 0.35);
+  border-radius: 20px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+.snaprb-brand-title {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.snaprb-app-logo {
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  object-fit: cover;
+  box-shadow: 0 0 18px rgba(236, 72, 153, 0.6);
+  border: 1.5px solid rgba(255, 255, 255, 0.2);
+}
+
+.snaprb-title-text h1 {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 900;
+  color: #ffffff;
+  letter-spacing: -0.02em;
+  background: linear-gradient(135deg, #ffffff 0%, #f472b6 60%, #06b6d4 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.snaprb-tagline {
+  font-size: 13px;
+  font-weight: 600;
+  color: #cbd5e1;
+}
+
+.snaprb-status-badge {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 16px;
+  border-radius: 999px;
+  background: rgba(236, 72, 153, 0.15);
+  border: 1px solid rgba(236, 72, 153, 0.35);
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: #f472b6;
+}
+
+.snaprb-pulse-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ec4899;
+  box-shadow: 0 0 8px #ec4899;
+  animation: snapPulse 1.5s infinite alternate;
+}
+
+@keyframes snapPulse {
+  0% { transform: scale(0.85); opacity: 0.7; }
+  100% { transform: scale(1.2); opacity: 1; }
+}
+
+/* Tabs Row */
+.snaprb-tabs-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: rgba(15, 20, 34, 0.7);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  padding: 6px;
+  border-radius: 16px;
+  backdrop-filter: blur(14px);
+}
+
+.snaprb-tab-btn {
+  flex: 1;
+  padding: 12px 18px;
+  border-radius: 12px;
+  background: transparent;
+  border: none;
+  color: #cbd5e1;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: all 180ms ease;
+  font-family: inherit;
+}
+
+.snaprb-tab-btn:hover {
+  background: rgba(255, 255, 255, 0.06);
+  color: #ffffff;
+}
+
+.snaprb-tab-btn.active {
+  background: linear-gradient(135deg, #ec4899 0%, #a855f7 100%);
+  color: #ffffff;
+  box-shadow: 0 4px 18px rgba(236, 72, 153, 0.45);
+}
+
+/* Studio Layout (Camera Viewfinder + Side Panel) */
+.snaprb-studio-layout {
+  display: grid;
+  grid-template-columns: 1fr 340px;
+  gap: 22px;
+  align-items: start;
+}
+
+@media (max-width: 960px) {
+  .snaprb-studio-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Viewfinder Card */
+.snaprb-viewfinder-card {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  background: rgba(15, 20, 34, 0.78);
+  border: 1.5px solid rgba(236, 72, 153, 0.35);
+  border-radius: 20px;
+  padding: 20px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+.snaprb-camera-viewport {
+  position: relative;
+  width: 100%;
+  height: 420px;
+  border-radius: 16px;
+  overflow: hidden;
+  background: #000000;
+  border: 2px solid rgba(255, 255, 255, 0.15);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.snaprb-video-stream {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scaleX(-1);
+  transition: filter 250ms ease;
+}
+
+.snaprb-camera-fallback {
+  width: 100%;
+  height: 100%;
+  background: radial-gradient(circle at center, #1e1b4b 0%, #090d16 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+}
+
+/* Camera HUD Reticle */
+.snaprb-reticle-box {
+  width: 240px;
+  height: 240px;
+  border: 1px dashed rgba(236, 72, 153, 0.4);
+  border-radius: 20px;
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+
+.reticle-corner {
+  position: absolute;
+  width: 20px;
+  height: 20px;
+  border-color: #ec4899;
+  border-style: solid;
+}
+
+.reticle-corner.top-left { top: -2px; left: -2px; border-width: 3px 0 0 3px; }
+.reticle-corner.top-right { top: -2px; right: -2px; border-width: 3px 3px 0 0; }
+.reticle-corner.bottom-left { bottom: -2px; left: -2px; border-width: 0 0 3px 3px; }
+.reticle-corner.bottom-right { bottom: -2px; right: -2px; border-width: 0 3px 3px 0; }
+
+.reticle-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.reticle-laser-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #ec4899;
+  box-shadow: 0 0 16px #ec4899;
+}
+
+.reticle-center p {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #f472b6;
+}
+
+/* Snap Flash Animation */
+.snap-flash {
+  animation: shutterFlash 300ms ease;
+}
+
+@keyframes shutterFlash {
+  0% { filter: brightness(3) contrast(2); }
+  100% { filter: brightness(1) contrast(1); }
+}
+
+/* HUD Overlay */
+.snaprb-hud-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 16px;
+}
+
+.hud-top-info {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  font-weight: 800;
+  color: #06b6d4;
+  letter-spacing: 0.06em;
+  text-shadow: 0 0 8px #06b6d4;
+}
+
+.hud-caption-bubble {
+  align-self: center;
+  background: rgba(0, 0, 0, 0.75);
+  border: 1px solid #ec4899;
+  padding: 6px 16px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #ffffff;
+  box-shadow: 0 0 12px rgba(236, 72, 153, 0.6);
+}
+
+/* Controls Bar */
+.snaprb-controls-bar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.snaprb-caption-input {
+  flex: 1;
+  background: rgba(0, 0, 0, 0.4);
+  border: 1.5px solid rgba(255, 255, 255, 0.15);
+  border-radius: 14px;
+  padding: 14px 18px;
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 600;
+  font-family: inherit;
+  outline: none;
+  transition: all 180ms ease;
+}
+
+.snaprb-caption-input:focus {
+  border-color: #ec4899;
+  box-shadow: 0 0 0 3px rgba(236, 72, 153, 0.35);
+}
+
+.snaprb-shutter-row {
+  display: flex;
+  align-items: center;
+}
+
+.snaprb-shutter-btn {
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #ec4899 0%, #a855f7 100%);
+  border: 3px solid #ffffff;
+  cursor: pointer;
+  position: relative;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 0 20px rgba(236, 72, 153, 0.7);
+  transition: transform 150ms ease, box-shadow 150ms ease;
+}
+
+.snaprb-shutter-btn:hover {
+  transform: scale(1.08);
+  box-shadow: 0 0 30px rgba(236, 72, 153, 0.9);
+}
+
+.snaprb-shutter-btn:active {
+  transform: scale(0.95);
+}
+
+.shutter-icon {
+  font-size: 22px;
+}
+
+/* Filter Carousel */
+.snaprb-filters-carousel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.filters-title {
+  margin: 0;
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #cbd5e1;
+}
+
+.filters-list {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+
+.filter-pill {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #cbd5e1;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 160ms ease;
+  white-space: nowrap;
+  font-family: inherit;
+}
+
+.filter-pill.active {
+  background: rgba(236, 72, 153, 0.25);
+  border-color: #ec4899;
+  color: #ffffff;
+  box-shadow: 0 0 12px rgba(236, 72, 153, 0.4);
+}
+
+/* Side Panel */
+.snaprb-side-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.snaprb-side-card {
+  background: rgba(15, 20, 34, 0.78);
+  border: 1.5px solid rgba(236, 72, 153, 0.3);
+  border-radius: 20px;
+  padding: 20px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  backdrop-filter: blur(16px);
+}
+
+.side-card-title {
+  margin: 0 0 14px;
+  font-size: 14px;
+  font-weight: 900;
+  color: #ffffff;
+  letter-spacing: -0.01em;
+}
+
+.side-stories-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.side-story-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.03);
+  cursor: pointer;
+  transition: background 150ms ease;
+}
+
+.side-story-item:hover {
+  background: rgba(236, 72, 153, 0.15);
+}
+
+.story-avatar-ring {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #ec4899, #06b6d4);
+  display: grid;
+  place-items: center;
+  font-size: 18px;
+  flex-shrink: 0;
+}
+
+.story-meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.story-meta strong {
+  font-size: 13px;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.story-meta span {
+  font-size: 11.5px;
+  color: #94a3b8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.story-time {
+  font-size: 11px;
+  font-weight: 600;
+  color: #cbd5e1;
+}
+
+.snaprb-feature-list {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 12.5px;
+  color: #cbd5e1;
+  line-height: 1.45;
+}
+
+/* Stories View Grid */
+.stories-reel-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 20px;
+}
+
+.story-reel-card {
+  border-radius: 20px;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 260px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+  transition: transform 180ms ease, box-shadow 180ms ease;
+}
+
+.story-reel-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 14px 40px rgba(236, 72, 153, 0.45);
+}
+
+.story-reel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.story-reel-user {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.story-reel-avatar {
+  font-size: 22px;
+}
+
+.story-reel-user strong {
+  font-size: 15px;
+  font-weight: 800;
+  color: #ffffff;
+}
+
+.story-reel-filter {
+  font-size: 11px;
+  font-weight: 800;
+  background: rgba(0, 0, 0, 0.4);
+  padding: 3px 10px;
+  border-radius: 999px;
+  color: #ffffff;
+}
+
+.story-reel-body {
+  margin: 20px 0;
+}
+
+.story-reel-text {
+  font-size: 16px;
+  font-weight: 700;
+  color: #ffffff;
+  line-height: 1.45;
+  margin: 0;
+}
+
+.story-reel-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.story-send-btn {
+  background: rgba(0, 0, 0, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  color: #ffffff;
+  padding: 6px 14px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: all 150ms ease;
+}
+
+.story-send-btn:hover {
+  background: #ec4899;
+  border-color: #ec4899;
+}
+
+/* Gallery View */
+.gallery-empty-card {
+  background: rgba(15, 20, 34, 0.78);
+  border: 1.5px solid rgba(236, 72, 153, 0.35);
+  border-radius: 20px;
+  padding: 48px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  backdrop-filter: blur(16px);
+}
+
+.empty-icon {
+  font-size: 48px;
+}
+
+.gallery-empty-card h3 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 900;
+  color: #ffffff;
+}
+
+.gallery-empty-card p {
+  margin: 0;
+  font-size: 14px;
+  color: #cbd5e1;
+  max-width: 420px;
+}
+
+.gallery-start-btn {
+  margin-top: 10px;
+  background: linear-gradient(135deg, #ec4899 0%, #a855f7 100%);
+  color: #ffffff;
+  border: none;
+  padding: 12px 28px;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 4px 20px rgba(236, 72, 153, 0.45);
+  font-family: inherit;
+}
+
+.gallery-snaps-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 20px;
+}
+
+.gallery-snap-card {
+  border-radius: 18px;
+  padding: 20px;
+  border: 1.5px solid rgba(236, 72, 153, 0.4);
+  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.4);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.snap-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  color: #cbd5e1;
+  font-weight: 600;
+}
+
+.snap-badge {
+  background: rgba(236, 72, 153, 0.2);
+  color: #f472b6;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-weight: 800;
+}
+
+.snap-card-content p {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.snap-action-btn {
+  width: 100%;
+  background: rgba(236, 72, 153, 0.18);
+  border: 1px solid rgba(236, 72, 153, 0.35);
+  color: #ffffff;
+  padding: 10px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: all 160ms ease;
+}
+
+.snap-action-btn:hover {
+  background: #ec4899;
+}

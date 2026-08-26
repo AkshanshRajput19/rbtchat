@@ -1,0 +1,400 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   RBTChat BEAUTIFUL IN-APP TOAST & CONFIRMATION MODAL SYSTEM
+   Modern UI Typography (Plus Jakarta Sans) & Pinkish-Purple Accent Colors
+═══════════════════════════════════════════════════════════════════════════ */
+
+/* Toast Container */
+.rbt-toast-container {
+  position: fixed;
+  top: 24px;
+  right: 24px;
+  z-index: 100000;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 420px;
+  width: calc(100vw - 48px);
+  pointer-events: none;
+  font-family: "Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+/* Individual Toast */
+.rbt-toast {
+  pointer-events: auto;
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 14px 18px;
+  border-radius: 16px;
+  backdrop-filter: blur(20px);
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.45), 0 4px 12px rgba(0, 0, 0, 0.2);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+  animation: rbtToastSlideIn 320ms cubic-bezier(0.16, 1, 0.3, 1);
+  transition: all 220ms ease;
+  font-family: "Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+@keyframes rbtToastSlideIn {
+  from {
+    opacity: 0;
+    transform: translateX(40px) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+/* Dark theme toast base */
+.rbt-toast {
+  background: rgba(18, 21, 33, 0.95);
+  color: #f8fafc;
+}
+
+/* Light theme toast base */
+[data-theme="light"] .rbt-toast {
+  background: rgba(255, 255, 255, 0.97);
+  color: #0f172a;
+  border-color: rgba(0, 0, 0, 0.08);
+  box-shadow: 0 14px 36px rgba(15, 23, 42, 0.12), 0 4px 12px rgba(15, 23, 42, 0.06);
+}
+
+/* Toast Icon */
+.rbt-toast__icon {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  margin-top: 1px;
+}
+
+/* Toast Body */
+.rbt-toast__body {
+  flex: 1;
+  min-width: 0;
+  padding-right: 12px;
+}
+
+.rbt-toast__title {
+  margin: 0 0 3px;
+  font-family: "Plus Jakarta Sans", "Inter", -apple-system, sans-serif;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+}
+
+.rbt-toast__message {
+  margin: 0;
+  font-family: "Plus Jakarta Sans", "Inter", -apple-system, sans-serif;
+  font-size: 13px;
+  font-weight: 450;
+  line-height: 1.45;
+  opacity: 0.9;
+  word-break: break-word;
+}
+
+/* Toast Close Button */
+.rbt-toast__close {
+  flex-shrink: 0;
+  background: transparent;
+  border: none;
+  color: inherit;
+  opacity: 0.5;
+  cursor: pointer;
+  padding: 4px 6px;
+  font-size: 14px;
+  line-height: 1;
+  border-radius: 6px;
+  transition: all 150ms ease;
+  margin-top: -2px;
+}
+
+.rbt-toast__close:hover {
+  opacity: 1;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+[data-theme="light"] .rbt-toast__close:hover {
+  background: rgba(0, 0, 0, 0.06);
+}
+
+/* Toast Progress Bar */
+.rbt-toast__progress {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  height: 3px;
+  width: 100%;
+  animation: rbtToastProgress linear forwards;
+  opacity: 0.85;
+}
+
+@keyframes rbtToastProgress {
+  from { width: 100%; }
+  to { width: 0%; }
+}
+
+/* ─── TOAST TYPES & THEME ACCENTS ─── */
+
+/* Success -> Emerald Glow */
+.rbt-toast--success {
+  border-color: rgba(34, 197, 94, 0.4);
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.4), 0 0 20px rgba(34, 197, 94, 0.2);
+}
+.rbt-toast--success .rbt-toast__icon {
+  background: rgba(34, 197, 94, 0.16);
+  color: #22c55e;
+}
+.rbt-toast--success .rbt-toast__title {
+  color: #4ade80;
+}
+[data-theme="light"] .rbt-toast--success .rbt-toast__title {
+  color: #16a34a;
+}
+.rbt-toast--success .rbt-toast__progress {
+  background: linear-gradient(90deg, #22c55e, #10b981);
+}
+
+/* Error -> Pinkish-Fuchsia Glow */
+.rbt-toast--error {
+  border-color: rgba(236, 72, 153, 0.45);
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.4), 0 0 24px rgba(236, 72, 153, 0.25);
+}
+.rbt-toast--error .rbt-toast__icon {
+  background: rgba(236, 72, 153, 0.16);
+  color: #ec4899;
+}
+.rbt-toast--error .rbt-toast__title {
+  color: #f472b6;
+}
+[data-theme="light"] .rbt-toast--error .rbt-toast__title {
+  color: #db2777;
+}
+.rbt-toast--error .rbt-toast__progress {
+  background: linear-gradient(90deg, #ec4899, #d946ef);
+}
+
+/* Warning -> Amber Gold Glow */
+.rbt-toast--warning {
+  border-color: rgba(245, 158, 11, 0.4);
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.4), 0 0 20px rgba(245, 158, 11, 0.2);
+}
+.rbt-toast--warning .rbt-toast__icon {
+  background: rgba(245, 158, 11, 0.16);
+  color: #f59e0b;
+}
+.rbt-toast--warning .rbt-toast__title {
+  color: #fbbf24;
+}
+[data-theme="light"] .rbt-toast--warning .rbt-toast__title {
+  color: #d97706;
+}
+.rbt-toast--warning .rbt-toast__progress {
+  background: linear-gradient(90deg, #f59e0b, #d97706);
+}
+
+/* Info -> Pinkish Violet Glow */
+.rbt-toast--info {
+  border-color: rgba(168, 85, 247, 0.4);
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.4), 0 0 20px rgba(168, 85, 247, 0.2);
+}
+.rbt-toast--info .rbt-toast__icon {
+  background: rgba(168, 85, 247, 0.16);
+  color: #c084fc;
+}
+.rbt-toast--info .rbt-toast__title {
+  color: #d8b4fe;
+}
+[data-theme="light"] .rbt-toast--info .rbt-toast__title {
+  color: #9333ea;
+}
+.rbt-toast--info .rbt-toast__progress {
+  background: linear-gradient(90deg, #ec4899, #a855f7);
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   CONFIRMATION MODAL (BEAUTIFUL PINKISH-PURPLE THEME & MODERN TYPOGRAPHY)
+═══════════════════════════════════════════════════════════════════════════ */
+.rbt-confirm-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(5, 7, 14, 0.75);
+  backdrop-filter: blur(12px);
+  z-index: 100005;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  animation: rbtFadeIn 200ms ease;
+  font-family: "Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+@keyframes rbtFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.rbt-confirm-modal {
+  background: rgba(18, 21, 33, 0.96);
+  color: #f8fafc;
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  border-radius: 24px;
+  padding: 32px 28px;
+  max-width: 440px;
+  width: 100%;
+  box-shadow: 0 32px 80px rgba(0, 0, 0, 0.75), 0 0 36px rgba(236, 72, 153, 0.15);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  animation: rbtModalPop 280ms cubic-bezier(0.16, 1, 0.3, 1);
+  font-family: "Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  backdrop-filter: blur(24px);
+}
+
+@keyframes rbtModalPop {
+  from {
+    opacity: 0;
+    transform: scale(0.92) translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+[data-theme="light"] .rbt-confirm-modal {
+  background: rgba(255, 255, 255, 0.98);
+  color: #0f172a;
+  border-color: rgba(0, 0, 0, 0.08);
+  box-shadow: 0 28px 70px rgba(15, 23, 42, 0.18), 0 0 30px rgba(236, 72, 153, 0.1);
+}
+
+/* Modal Icon Badge with Pinkish-Purple Glow */
+.rbt-confirm-icon-badge {
+  width: 62px;
+  height: 62px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  margin-bottom: 20px;
+  transition: all 250ms ease;
+}
+
+.rbt-confirm-icon-badge.is-danger,
+.rbt-confirm-icon-badge.is-primary {
+  background: radial-gradient(circle at center, rgba(236, 72, 153, 0.22), rgba(168, 85, 247, 0.1));
+  color: #f472b6;
+  border: 1.5px solid rgba(236, 72, 153, 0.45);
+  box-shadow: 0 0 32px rgba(236, 72, 153, 0.45), inset 0 0 16px rgba(168, 85, 247, 0.25);
+}
+
+[data-theme="light"] .rbt-confirm-icon-badge.is-danger,
+[data-theme="light"] .rbt-confirm-icon-badge.is-primary {
+  background: radial-gradient(circle at center, rgba(236, 72, 153, 0.15), rgba(168, 85, 247, 0.08));
+  color: #db2777;
+  border-color: rgba(236, 72, 153, 0.35);
+  box-shadow: 0 0 24px rgba(236, 72, 153, 0.25);
+}
+
+/* Modal Title */
+.rbt-confirm-title {
+  margin: 0 0 10px;
+  font-family: "Plus Jakarta Sans", "Inter", -apple-system, sans-serif;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: inherit;
+}
+
+/* Modal Message */
+.rbt-confirm-message {
+  margin: 0 0 26px;
+  font-family: "Plus Jakarta Sans", "Inter", -apple-system, sans-serif;
+  font-size: 14px;
+  font-weight: 450;
+  line-height: 1.55;
+  color: #94a3b8;
+}
+
+[data-theme="light"] .rbt-confirm-message {
+  color: #64748b;
+}
+
+/* Actions Row */
+.rbt-confirm-actions {
+  display: flex;
+  gap: 12px;
+  width: 100%;
+}
+
+.rbt-confirm-btn {
+  flex: 1;
+  padding: 12px 18px;
+  border-radius: 14px;
+  font-family: "Plus Jakarta Sans", "Inter", -apple-system, sans-serif;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  border: none;
+  transition: all 200ms cubic-bezier(0.16, 1, 0.3, 1);
+  letter-spacing: -0.01em;
+}
+
+/* Cancel Button */
+.rbt-confirm-btn--cancel {
+  background: rgba(255, 255, 255, 0.07);
+  color: #cbd5e1;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.rbt-confirm-btn--cancel:hover {
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.22);
+  transform: translateY(-1px);
+}
+
+[data-theme="light"] .rbt-confirm-btn--cancel {
+  background: #f1f5f9;
+  color: #475569;
+  border-color: #e2e8f0;
+}
+
+[data-theme="light"] .rbt-confirm-btn--cancel:hover {
+  background: #e2e8f0;
+  color: #0f172a;
+  border-color: #cbd5e1;
+}
+
+/* Pinkish-Purple Action Buttons (Logout & Confirmation) */
+.rbt-confirm-btn--danger,
+.rbt-confirm-btn--primary {
+  background: linear-gradient(135deg, #ec4899 0%, #a855f7 50%, #7c3aed 100%);
+  color: #ffffff;
+  box-shadow: 0 4px 18px rgba(236, 72, 153, 0.45), 0 2px 8px rgba(124, 58, 237, 0.3);
+}
+
+.rbt-confirm-btn--danger:hover,
+.rbt-confirm-btn--primary:hover {
+  background: linear-gradient(135deg, #f43f5e 0%, #c084fc 50%, #8b5cf6 100%);
+  transform: translateY(-1.5px);
+  box-shadow: 0 8px 26px rgba(236, 72, 153, 0.6), 0 4px 12px rgba(124, 58, 237, 0.4);
+}
+
+.rbt-confirm-btn:active {
+  transform: translateY(0) scale(0.98);
+}
+
+@media (max-width: 600px) {
+  .rbt-toast-container {
+    top: 16px;
+    right: 16px;
+    left: 16px;
+    width: auto;
+  }
+}

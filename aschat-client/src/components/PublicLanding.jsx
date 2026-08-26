@@ -6,10 +6,8 @@ import {
   FaXTwitter,
   FaEnvelope,
   FaPhone,
-} 
-from "react-icons/fa6";
-import { useState, useRef, useEffect } from "react";
-import { createPortal } from "react-dom";
+} from "react-icons/fa6";
+import { useState, useEffect } from "react";
 import { useFrontendConfig } from "../frontendConfig";
 import "./PublicLanding.css";
 import SubscriptionModal from "./SubscriptionModal";
@@ -188,10 +186,7 @@ function PublicLanding({ onLogin, onRegister, theme, onThemeChange }) {
   const [billingCycle, setBillingCycle] = useState("monthly");
   const [isSubscriptionOpen, setIsSubscriptionOpen] = useState(false);
   const [selectedSubscriptionPlan, setSelectedSubscriptionPlan] = useState("Starter");
-  const [showAppearanceMenu, setShowAppearanceMenu] = useState(false);
-  const appearanceRef = useRef(null);
-  const buttonRef = useRef(null);
-  const [menuPosition, setMenuPosition] = useState({ top: 0, left: 0 });
+  const isLight = theme === "light";
 
   const pricingPlans = getPricingPlans(config?.pricing);
 
@@ -207,19 +202,6 @@ function PublicLanding({ onLogin, onRegister, theme, onThemeChange }) {
     setSelectedSubscriptionPlan(planName);
     setIsSubscriptionOpen(true);
   };
-
-  useEffect(() => {
-    function handleOutsideClick(e) {
-      if (!showAppearanceMenu) return;
-      if (appearanceRef.current && appearanceRef.current.contains(e.target)) return;
-      if (buttonRef.current && buttonRef.current.contains(e.target)) return;
-
-      setShowAppearanceMenu(false);
-    }
-
-    document.addEventListener("mousedown", handleOutsideClick);
-    return () => document.removeEventListener("mousedown", handleOutsideClick);
-  }, [showAppearanceMenu]);
 
   // Normalize heading text inside the landing page to title case
   useEffect(() => {
@@ -284,66 +266,48 @@ function PublicLanding({ onLogin, onRegister, theme, onThemeChange }) {
           </nav>
 
           <div className="public-nav-actions">
-            <div className="appearance-wrapper">
-              <button
-                ref={buttonRef}
-                type="button"
-                className="appearance-button"
-                onClick={() => {
-                  if (showAppearanceMenu) {
-                    setShowAppearanceMenu(false);
-                    return;
-                  }
-
-                  const rect = buttonRef.current && buttonRef.current.getBoundingClientRect();
-                  setMenuPosition({
-                    top: rect ? rect.bottom + window.scrollY + 8 : 0,
-                    left: rect ? rect.left + window.scrollX : 0,
-                  });
-                  setShowAppearanceMenu(true);
-                }}
-                aria-expanded={showAppearanceMenu}
-                aria-haspopup="menu"
-                title="Appearance"
-              >
-                Appearance
-              </button>
-
-              {showAppearanceMenu &&
-                createPortal(
-                  <div
-                    ref={appearanceRef}
-                    className="appearance-menu"
-                    role="menu"
-                    style={{ position: "absolute", top: menuPosition.top, left: menuPosition.left }}
-                  >
-                    <button
-                      type="button"
-                      role="menuitem"
-                      className={`appearance-menu-item ${theme === "light" ? "active" : ""}`}
-                      onClick={() => {
-                        onThemeChange && onThemeChange("light");
-                        setShowAppearanceMenu(false);
-                      }}
-                    >
-                      ☀️ Light
-                    </button>
-
-                    <button
-                      type="button"
-                      role="menuitem"
-                      className={`appearance-menu-item ${theme === "dark" ? "active" : ""}`}
-                      onClick={() => {
-                        onThemeChange && onThemeChange("dark");
-                        setShowAppearanceMenu(false);
-                      }}
-                    >
-                      🌙 Dark
-                    </button>
-                  </div>,
-                  document.body
-                )}
-            </div>
+            {/* Glowing Sun / Moon Compact Toggle Button (no text, minimal space) */}
+            <button
+              type="button"
+              className={`auth-theme-icon-btn ${isLight ? "is-light" : "is-dark"}`}
+              onClick={() => onThemeChange && onThemeChange(isLight ? "dark" : "light")}
+              title={isLight ? "Switch to Dark Mode (Moon)" : "Switch to Light Mode (Sun)"}
+              aria-label={isLight ? "Switch to Dark Mode" : "Switch to Light Mode"}
+            >
+              {isLight ? (
+                <svg
+                  className="auth-glow-icon moon-symbol"
+                  viewBox="0 0 24 24"
+                  width="18"
+                  height="18"
+                  fill="currentColor"
+                >
+                  <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+                </svg>
+              ) : (
+                <svg
+                  className="auth-glow-icon sun-symbol"
+                  viewBox="0 0 24 24"
+                  width="18"
+                  height="18"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <circle cx="12" cy="12" r="5" fill="#facc15" stroke="#eab308" />
+                  <line x1="12" y1="1" x2="12" y2="3" stroke="#facc15" />
+                  <line x1="12" y1="21" x2="12" y2="23" stroke="#facc15" />
+                  <line x1="4.22" y1="4.22" x2="5.64" y2="5.64" stroke="#facc15" />
+                  <line x1="18.36" y1="18.36" x2="19.78" y2="19.78" stroke="#facc15" />
+                  <line x1="1" y1="12" x2="3" y2="12" stroke="#facc15" />
+                  <line x1="21" y1="12" x2="23" y2="12" stroke="#facc15" />
+                  <line x1="4.22" y1="19.78" x2="5.64" y2="18.36" stroke="#facc15" />
+                  <line x1="18.36" y1="5.64" x2="19.78" y2="4.22" stroke="#facc15" />
+                </svg>
+              )}
+            </button>
 
             <button type="button" className="public-login-btn" onClick={onLogin}>
               Login

@@ -499,30 +499,132 @@
   font-size: 40px;
 }
 
-.wa-qr-box {
+/* ── 5. LINKED DEVICES & REAL SCANNER ───────────────────────────────────── */
+.wa-devices-header-card {
+  text-align: center;
+  padding: 18px 20px;
+  border-radius: 16px;
+  background: linear-gradient(180deg, rgba(99, 102, 241, 0.14), transparent);
+  border: 1px solid rgba(99, 102, 241, 0.2);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.wa-devices-actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: center;
+  margin-top: 4px;
+}
+
+.wa-qr-display-card {
+  background: var(--app-panel-muted, #252832);
+  border: 1px solid var(--app-border, #292d3a);
+  border-radius: 16px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  text-align: center;
+}
+
+.wa-real-qr-wrapper {
   background: #ffffff;
   padding: 14px;
-  border-radius: 14px;
-  display: inline-block;
-  margin: 8px auto;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+  border-radius: 16px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+}
+
+.wa-real-qr-wrapper img {
+  width: 170px;
+  height: 170px;
+  display: block;
+}
+
+.wa-pairing-code-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 16px;
+  border-radius: 10px;
+  background: var(--app-surface, #11131b);
+  border: 1px dashed rgba(99, 102, 241, 0.6);
+  font-family: monospace;
+  font-size: 16px;
+  font-weight: 700;
+  color: #a5b4fc;
+  letter-spacing: 0.1em;
+}
+
+/* Real Camera Viewfinder */
+.wa-camera-scanner-card {
+  background: #000000;
+  border: 1px solid var(--app-border, #292d3a);
+  border-radius: 16px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
   position: relative;
   overflow: hidden;
 }
 
-.wa-qr-laser {
+.wa-camera-viewfinder {
+  width: 100%;
+  max-width: 340px;
+  height: 260px;
+  border-radius: 14px;
+  position: relative;
+  overflow: hidden;
+  background: #090b12;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.wa-camera-viewfinder video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.wa-camera-viewfinder canvas {
+  display: none;
+}
+
+.wa-scanner-hud {
   position: absolute;
-  left: 0;
-  right: 0;
+  inset: 20px;
+  pointer-events: none;
+  border: 2px solid rgba(255, 255, 255, 0.4);
+  border-radius: 16px;
+  box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.5);
+}
+
+.wa-scanner-laser {
+  position: absolute;
+  left: 10px;
+  right: 10px;
   height: 3px;
-  background: linear-gradient(90deg, transparent, #ef4444, transparent);
-  box-shadow: 0 0 12px #ef4444;
+  background: linear-gradient(90deg, transparent, #22c55e, #4ade80, transparent);
+  box-shadow: 0 0 14px #22c55e;
   animation: waLaserScan 2s ease-in-out infinite alternate;
 }
 
-@keyframes waLaserScan {
-  0% { top: 10%; }
-  100% { top: 90%; }
+.wa-camera-controls {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
 }
 
 .wa-device-item {

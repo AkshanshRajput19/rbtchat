@@ -1233,16 +1233,6 @@ function Chat({ currentUser, socket, onNavigate }) {
   return (
     <div className="chat-container">
       <aside className="sidebar">
-        <header className="brand-header">
-          <div className="brand-logo">
-            <img src={branding.logoUrl || "/logo.png"} alt={branding.appName || "RBTChat"} style={{ width: "100%", height: "100%", borderRadius: "inherit", objectFit: "cover" }} />
-          </div>
-          <div className="brand-details">
-            <h1>{branding.appName || "RBTChat"}</h1>
-            <p>{currentUser.name}</p>
-          </div>
-        </header>
-
         <div className="sidebar-title">
   <h2>Chats</h2>
 

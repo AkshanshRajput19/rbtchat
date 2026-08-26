@@ -23,13 +23,19 @@ const getClientKey = (req) => {
 const multer = require("multer");
 const path = require("path");
 const fs = require("fs");
-const { avatarsUploadsDirectory } = require("../config/uploads");
+const { avatarsUploadsDirectory, verificationUploadsDirectory } = require("../config/uploads");
 
-// Ensure avatars directory exists
+// Ensure avatars and verifications directories exist
 try {
     fs.mkdirSync(avatarsUploadsDirectory, { recursive: true });
 } catch (err) {
     console.warn("Could not create avatars directory:", err.message);
+}
+
+try {
+    fs.mkdirSync(verificationUploadsDirectory, { recursive: true });
+} catch (err) {
+    console.warn("Could not create verifications directory:", err.message);
 }
 
 const avatarStorage = multer.diskStorage({
@@ -52,6 +58,21 @@ const avatarUpload = multer({
         if (mimetype && extname) return cb(null, true);
         cb(new Error("Only image files are allowed (jpg, png, gif)."));
     }
+});
+
+const verificationStorage = multer.diskStorage({
+    destination: function (req, file, cb) {
+        cb(null, verificationUploadsDirectory);
+    },
+    filename: function (req, file, cb) {
+        const safeName = `${Date.now()}-${file.originalname.replace(/[^a-zA-Z0-9.\-]/g, "_")}`;
+        cb(null, safeName);
+    }
+});
+
+const verificationUpload = multer({
+    storage: verificationStorage,
+    limits: { fileSize: 10 * 1024 * 1024 }, // 10MB
 });
 
 const rateLimitAuth = (req, res, next) => {
@@ -134,6 +155,7 @@ router.post("/register", async (req, res) => {
             });
         }
 
+        const applicationId = `APP-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`;
         const passwordHash = await bcrypt.hash(password, 12);
         const user = await User.create({
             name,
@@ -141,7 +163,15 @@ router.post("/register", async (req, res) => {
             password: passwordHash,
             phoneNumber: phoneNumber || "",
             tenantId,
-            twoFactorEnabled: false
+            twoFactorEnabled: false,
+            approvalStatus: "pending_form",
+            applicationId,
+            auditTrail: [{
+                action: "USER_REGISTERED",
+                performedBy: name,
+                timestamp: new Date(),
+                details: "User account created and pending approval form completion."
+            }]
         });
 
         return res.status(201).json({
@@ -153,7 +183,11 @@ router.post("/register", async (req, res) => {
                 email: user.email,
                 role: user.role,
                 tenantId: user.tenantId,
-                avatar: user.avatar || ""
+                avatar: user.avatar || "",
+                approvalStatus: user.approvalStatus || "pending_form",
+                applicationId: user.applicationId || applicationId,
+                verificationForm: user.verificationForm || {},
+                auditTrail: user.auditTrail || []
             }
         });
  
@@ -194,6 +228,14 @@ router.post("/login", rateLimitAuth, async (req, res) => {
             });
         }
 
+        // Auto approve admin / manager accounts if not set
+        let effectiveApprovalStatus = user.approvalStatus;
+        if (user.role === "admin" || user.role === "manager") {
+            effectiveApprovalStatus = "approved";
+        } else if (!effectiveApprovalStatus) {
+            effectiveApprovalStatus = "pending_form";
+        }
+
         const otpEnabledForUser = otpLoginEnabled || user.twoFactorEnabled;
 
         if (!otpEnabledForUser) {
@@ -207,7 +249,13 @@ router.post("/login", rateLimitAuth, async (req, res) => {
                     email: user.email,
                     role: user.role,
                     tenantId: user.tenantId,
-                    avatar: user.avatar || ""
+                    avatar: user.avatar || "",
+                    organization: user.organization || "",
+                    designation: user.designation || "",
+                    approvalStatus: effectiveApprovalStatus,
+                    applicationId: user.applicationId || `APP-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`,
+                    verificationForm: user.verificationForm || {},
+                    auditTrail: user.auditTrail || []
                 }
             });
         }
@@ -471,6 +519,107 @@ router.delete("/users/avatar", authMiddleware, async (req, res) => {
     } catch (error) {
         console.error("Avatar delete error:", error);
         return res.status(500).json({ success: false, message: "Unable to delete avatar." });
+    }
+});
+
+// Update mentor profile & details
+router.put("/users/profile", authMiddleware, async (req, res) => {
+    try {
+        const user = await User.findById(req.userId);
+        if (!user) {
+            return res.status(404).json({ success: false, message: "User not found." });
+        }
+
+        const {
+            name,
+            organization,
+            designation,
+            headline,
+            about,
+            country,
+            state,
+            city,
+            socialLinks,
+            aadhaarNumber,
+            panCardNumber,
+            domains,
+            specialisations
+        } = req.body;
+
+        if (name && typeof name === "string" && name.trim()) {
+            user.name = name.trim();
+        }
+
+        if (organization !== undefined) user.organization = String(organization || "").trim();
+        if (designation !== undefined) user.designation = String(designation || "").trim();
+        if (headline !== undefined) user.headline = String(headline || "").trim();
+        if (about !== undefined) user.about = String(about || "").trim();
+        if (country !== undefined) user.country = String(country || "India").trim();
+        if (state !== undefined) user.state = String(state || "").trim();
+        if (city !== undefined) user.city = String(city || "").trim();
+
+        if (socialLinks && typeof socialLinks === "object") {
+            user.socialLinks = {
+                website: String(socialLinks.website || "").trim(),
+                linkedin: String(socialLinks.linkedin || "").trim(),
+                xTwitter: String(socialLinks.xTwitter || "").trim(),
+                youtube: String(socialLinks.youtube || "").trim(),
+                facebook: String(socialLinks.facebook || "").trim(),
+                instagram: String(socialLinks.instagram || "").trim()
+            };
+        }
+
+        if (aadhaarNumber !== undefined) user.aadhaarNumber = String(aadhaarNumber || "").trim();
+        if (panCardNumber !== undefined) user.panCardNumber = String(panCardNumber || "").trim();
+
+        if (Array.isArray(domains)) {
+            user.domains = domains.slice(0, 5).map(d => String(d).trim()).filter(Boolean);
+        }
+
+        if (Array.isArray(specialisations)) {
+            user.specialisations = specialisations.slice(0, 5).map(s => String(s).trim()).filter(Boolean);
+        }
+
+        await user.save();
+
+        const updatedUserData = {
+            id: user._id,
+            _id: user._id,
+            name: user.name,
+            email: user.email,
+            role: user.role,
+            phoneNumber: user.phoneNumber || "",
+            tenantId: user.tenantId,
+            avatar: user.avatar || "",
+            organization: user.organization || "",
+            designation: user.designation || "",
+            headline: user.headline || "",
+            about: user.about || "",
+            country: user.country || "India",
+            state: user.state || "",
+            city: user.city || "",
+            socialLinks: user.socialLinks || {
+                website: "",
+                linkedin: "",
+                xTwitter: "",
+                youtube: "",
+                facebook: "",
+                instagram: ""
+            },
+            aadhaarNumber: user.aadhaarNumber || "",
+            panCardNumber: user.panCardNumber || "",
+            domains: user.domains || [],
+            specialisations: user.specialisations || []
+        };
+
+        return res.json({
+            success: true,
+            message: "Profile updated successfully.",
+            user: updatedUserData
+        });
+    } catch (error) {
+        console.error("Profile update error:", error);
+        return res.status(500).json({ success: false, message: "Unable to update profile." });
     }
 });
 
@@ -743,6 +892,270 @@ router.delete("/users/admin/:id", authMiddleware, requireRole("manager"), async 
     } catch (error) {
         console.error("Admin delete user error:", error);
         return res.status(500).json({ success: false, message: "Unable to delete user." });
+    }
+});
+
+// ═══════════════════════════════════════════════════════════════════════════
+// ECOSYSTEM VERIFICATION & APPROVAL ENDPOINTS
+// ═══════════════════════════════════════════════════════════════════════════
+
+// GET /users/approval-status — Get current user's approval details
+router.get("/users/approval-status", authMiddleware, async (req, res) => {
+    try {
+        const user = await User.findById(req.userId);
+        if (!user) {
+            return res.status(404).json({ success: false, message: "User not found." });
+        }
+
+        let effectiveStatus = user.approvalStatus;
+        if (user.role === "admin" || user.role === "manager") {
+            effectiveStatus = "approved";
+        } else if (!effectiveStatus) {
+            effectiveStatus = "pending_form";
+        }
+
+        const applicationId = user.applicationId || `APP-${new Date().getFullYear()}-${user._id.toString().slice(-4)}`;
+
+        return res.json({
+            success: true,
+            user: {
+                id: user._id,
+                name: user.name,
+                email: user.email,
+                role: user.role,
+                phoneNumber: user.phoneNumber || "",
+                organization: user.organization || "",
+                designation: user.designation || "",
+                approvalStatus: effectiveStatus,
+                applicationId,
+                verificationForm: user.verificationForm || {},
+                auditTrail: user.auditTrail || [],
+                createdAt: user.createdAt
+            }
+        });
+    } catch (error) {
+        console.error("Get approval status error:", error);
+        return res.status(500).json({ success: false, message: "Could not fetch approval status." });
+    }
+});
+
+// POST /users/verification-upload — Upload document for verification form
+router.post("/users/verification-upload", authMiddleware, verificationUpload.single("file"), async (req, res) => {
+    try {
+        if (!req.file) {
+            return res.status(400).json({ success: false, message: "No document file uploaded." });
+        }
+
+        const fileUrl = `/uploads/verifications/${req.file.filename}`;
+        return res.json({
+            success: true,
+            message: "Document uploaded successfully.",
+            filename: req.file.filename,
+            originalName: req.file.originalname,
+            url: fileUrl
+        });
+    } catch (error) {
+        console.error("Verification doc upload error:", error);
+        return res.status(500).json({ success: false, message: error.message || "Failed to upload document." });
+    }
+});
+
+// POST /users/verification-form — Submit verification form responses
+router.post("/users/verification-form", authMiddleware, async (req, res) => {
+    try {
+        const user = await User.findById(req.userId);
+        if (!user) {
+            return res.status(404).json({ success: false, message: "User not found." });
+        }
+
+        const {
+            entityName,
+            taxId,
+            industrySector,
+            yearsExperience,
+            websiteUrl,
+            officeAddress,
+            operationalOverview,
+            idDocument,
+            idDocumentName,
+            incorporationDoc,
+            incorporationDocName,
+            confirmedAccurate
+        } = req.body;
+
+        if (!entityName || !taxId || !industrySector || !yearsExperience || !websiteUrl || !officeAddress || !operationalOverview) {
+            return res.status(400).json({
+                success: false,
+                message: "Please fill in all required verification fields."
+            });
+        }
+
+        if (!confirmedAccurate) {
+            return res.status(400).json({
+                success: false,
+                message: "Please confirm that all information and documents provided are authentic."
+            });
+        }
+
+        const now = new Date();
+        const applicationId = user.applicationId || `APP-${now.getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`;
+
+        user.applicationId = applicationId;
+        user.approvalStatus = "under_review";
+        user.organization = entityName;
+        user.verificationForm = {
+            entityName,
+            taxId,
+            industrySector,
+            yearsExperience,
+            websiteUrl,
+            officeAddress,
+            operationalOverview,
+            idDocument: idDocument || "",
+            idDocumentName: idDocumentName || "",
+            incorporationDoc: incorporationDoc || "",
+            incorporationDocName: incorporationDocName || "",
+            confirmedAccurate: Boolean(confirmedAccurate),
+            submittedAt: now,
+            reviewNotes: ""
+        };
+
+        if (!Array.isArray(user.auditTrail)) {
+            user.auditTrail = [];
+        }
+
+        user.auditTrail.push({
+            action: "FORM_SUBMITTED",
+            performedBy: user.name,
+            timestamp: now,
+            details: "User submitted completed verification form for Super Admin review."
+        });
+
+        await user.save();
+
+        return res.json({
+            success: true,
+            message: "Verification form submitted successfully for Super Admin review.",
+            user: {
+                id: user._id,
+                name: user.name,
+                email: user.email,
+                role: user.role,
+                approvalStatus: user.approvalStatus,
+                applicationId: user.applicationId,
+                organization: user.organization,
+                verificationForm: user.verificationForm,
+                auditTrail: user.auditTrail
+            }
+        });
+    } catch (error) {
+        console.error("Submit verification form error:", error);
+        return res.status(500).json({ success: false, message: "Could not submit verification form." });
+    }
+});
+
+// GET /users/admin/pending-approvals — List all pending/under review applications
+router.get("/users/admin/pending-approvals", authMiddleware, requireRole("manager"), async (req, res) => {
+    try {
+        const query = {
+            role: { $nin: ["admin", "manager"] }
+        };
+
+        if (req.query.status) {
+            query.approvalStatus = req.query.status;
+        }
+
+        const users = await User.find(query)
+            .select("name email role phoneNumber organization designation approvalStatus applicationId verificationForm auditTrail createdAt updatedAt")
+            .sort({ "verificationForm.submittedAt": -1, createdAt: -1 });
+
+        return res.json({
+            success: true,
+            applications: users
+        });
+    } catch (error) {
+        console.error("Get pending approvals error:", error);
+        return res.status(500).json({ success: false, message: "Failed to load approval applications." });
+    }
+});
+
+// POST /users/admin/review-application — Approve, reject, or request changes
+router.post("/users/admin/review-application", authMiddleware, requireRole("manager"), async (req, res) => {
+    try {
+        const { targetUserId, action, reviewNotes } = req.body;
+
+        if (!targetUserId || !["approve", "reject", "request_changes"].includes(action)) {
+            return res.status(400).json({
+                success: false,
+                message: "Valid targetUserId and action ('approve', 'reject', 'request_changes') are required."
+            });
+        }
+
+        const targetUser = await User.findById(targetUserId);
+        if (!targetUser) {
+            return res.status(404).json({ success: false, message: "Applicant user not found." });
+        }
+
+        const reviewer = await User.findById(req.userId);
+        const reviewerName = reviewer ? reviewer.name : "Super Admin";
+        const now = new Date();
+
+        let nextStatus = "under_review";
+        let auditAction = "ADMIN_REVIEWED";
+        let auditDetails = reviewNotes || "";
+
+        if (action === "approve") {
+            nextStatus = "approved";
+            auditAction = "APPLICATION_APPROVED";
+            auditDetails = auditDetails || "Super Admin approved application. Ecosystem dashboard access granted.";
+        } else if (action === "reject") {
+            nextStatus = "rejected";
+            auditAction = "APPLICATION_REJECTED";
+            auditDetails = auditDetails || "Super Admin rejected application.";
+        } else if (action === "request_changes") {
+            nextStatus = "changes_requested";
+            auditAction = "CHANGES_REQUESTED";
+            auditDetails = auditDetails || "Super Admin requested revisions on verification form.";
+        }
+
+        targetUser.approvalStatus = nextStatus;
+        if (!targetUser.verificationForm) {
+            targetUser.verificationForm = {};
+        }
+        targetUser.verificationForm.reviewedAt = now;
+        targetUser.verificationForm.reviewedBy = reviewerName;
+        targetUser.verificationForm.reviewNotes = reviewNotes || "";
+
+        if (!Array.isArray(targetUser.auditTrail)) {
+            targetUser.auditTrail = [];
+        }
+
+        targetUser.auditTrail.push({
+            action: auditAction,
+            performedBy: reviewerName,
+            timestamp: now,
+            details: auditDetails
+        });
+
+        await targetUser.save();
+
+        return res.json({
+            success: true,
+            message: `Application marked as ${nextStatus} successfully.`,
+            user: {
+                id: targetUser._id,
+                name: targetUser.name,
+                email: targetUser.email,
+                role: targetUser.role,
+                approvalStatus: targetUser.approvalStatus,
+                applicationId: targetUser.applicationId,
+                verificationForm: targetUser.verificationForm,
+                auditTrail: targetUser.auditTrail
+            }
+        });
+    } catch (error) {
+        console.error("Review application error:", error);
+        return res.status(500).json({ success: false, message: "Unable to complete application review." });
     }
 });
 

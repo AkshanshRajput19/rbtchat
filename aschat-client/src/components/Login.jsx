@@ -1,22 +1,24 @@
 import { useState } from "react";
 import api from "../api";
 import AuthLayout from "./AuthLayout";
+import { useToast } from "../context/ToastContext";
 
-function Login({ setShowLogin, onAuth, onReturnHome, initialEmail = "" }) {
+function Login({ setShowLogin, onAuth, onReturnHome, initialEmail = "", theme, onThemeChange }) {
   const [email, setEmail] = useState(initialEmail);
   const [password, setPassword] = useState("");
   const [otp, setOtp] = useState("");
   const [requiresOtp, setRequiresOtp] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const toast = useToast();
 
   const handleLogin = async () => {
     if (email.trim() === "" || password.trim() === "") {
-      alert("Please fill all fields");
+      toast.error("Please fill all fields", "Missing Fields");
       return;
     }
 
     if (password.length < 6) {
-      alert("Password must be at least 6 characters");
+      toast.error("Password must be at least 6 characters", "Invalid Password");
       return;
     }
 
@@ -26,16 +28,17 @@ function Login({ setShowLogin, onAuth, onReturnHome, initialEmail = "" }) {
 
       if (response.data.requiresTwoFactor) {
         setRequiresOtp(true);
-        alert(response.data.message);
+        toast.info(response.data.message || "OTP sent to your email", "2FA Required");
         return;
       }
 
-      alert(response.data.message);
+      toast.success(response.data.message || "Welcome back!", "Login Successful");
       onAuth(response.data);
     } catch (error) {
-      alert(
+      toast.error(
         error.response?.data?.message ||
-        "Cannot connect to the server. Make sure the backend is running."
+        "Cannot connect to the server. Make sure the backend is running.",
+        "Login Failed"
       );
     } finally {
       setIsLoading(false);
@@ -44,17 +47,17 @@ function Login({ setShowLogin, onAuth, onReturnHome, initialEmail = "" }) {
 
   const handleOtpSubmit = async () => {
     if (!otp.trim()) {
-      alert("Please enter the verification code.");
+      toast.error("Please enter the verification code.", "Missing Code");
       return;
     }
 
     try {
       setIsLoading(true);
       const response = await api.post("/verify-otp", { email, otp });
-      alert(response.data.message);
+      toast.success(response.data.message || "Verification successful!", "Verified");
       onAuth(response.data);
     } catch (error) {
-      alert(error.response?.data?.message || "Verification failed.");
+      toast.error(error.response?.data?.message || "Verification failed.", "OTP Error");
     } finally {
       setIsLoading(false);
     }
@@ -81,6 +84,8 @@ function Login({ setShowLogin, onAuth, onReturnHome, initialEmail = "" }) {
       mode="login"
       setShowLogin={setShowLogin}
       onReturnHome={onReturnHome}
+      theme={theme}
+      onThemeChange={onThemeChange}
       eyebrow="Secure workspace access // member return"
       heroTitle="Drop back into the signal with your chats, customer context, and AI support ready to go."
       heroText="The public experience now opens with a louder launch aesthetic, and this sign-in flow keeps the same energy while staying fast, focused, and secure."

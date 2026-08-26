@@ -91,6 +91,15 @@ function SettingIcon() {
   );
 }
 
+function TicketIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M4 9V7a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v2a2.5 2.5 0 0 0 0 5v2a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-2a2.5 2.5 0 0 0 0-5Z" />
+      <path d="M14 6.5v11" />
+    </svg>
+  );
+}
+
 function ToolsIcon() {
   return (
     <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -139,6 +148,46 @@ function AiIcon() {
       <path d="M12 3l1.5 3.5L17 8l-3.5 1.5L12 13l-1.5-3.5L7 8l3.5-1.5L12 3z" />
       <path d="M5 15l1 2 2 1-2 1-1 2-1-2-2-1 2-1 1-2z" />
       <path d="M19 15l.8 1.8L22 18l-2.2 1.2L19 21l-.8-1.8L16 18l2.2-1.2L19 15z" />
+    </svg>
+  );
+}
+
+function VideoTutorialIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="12" cy="12" r="10" />
+      <polygon points="10 8 16 12 10 16 10 8" fill="currentColor" />
+    </svg>
+  );
+}
+
+function EventsIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
+      <line x1="16" y1="2" x2="16" y2="6" />
+      <line x1="8" y1="2" x2="8" y2="6" />
+      <line x1="3" y1="10" x2="21" y2="10" />
+      <path d="M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01M16 18h.01" />
+    </svg>
+  );
+}
+
+function NewsIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2" />
+      <path d="M18 14h-8M18 10h-8M18 6h-8M18 18h-8" />
+    </svg>
+  );
+}
+
+function LiveSessionsIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M15 10l5-3v10l-5-3v-4z" />
+      <rect x="2" y="6" width="13" height="12" rx="2" />
+      <circle cx="6" cy="10" r="1" fill="currentColor" />
     </svg>
   );
 }
@@ -213,6 +262,14 @@ function Sidebar({ activePage, isOpen, onNavigate, onClose }) {
         </div>
 
         <nav className="dashboard-navigation" aria-label="Main navigation">
+          {/* ── Home button (just above Admin Dashboard) ── */}
+          <button
+            className={activePage === "home" ? "active" : ""}
+            onClick={() => navigate("home")}
+          >
+            <HomeDashboardIcon />
+            <span>Home</span>
+          </button>
 
           {/* ── Admin-only section ────────────────────────── */}
           {canSeeAdminNav && (
@@ -316,20 +373,6 @@ function Sidebar({ activePage, isOpen, onNavigate, onClose }) {
             </>
           )}
 
-          {/* ── User home (for regular users only) ────────── */}
-          {!canSeeAdminNav && (
-            <>
-              <p className="navigation-label">HOME</p>
-              <button
-                className={activePage === "dashboard" ? "active" : ""}
-                onClick={() => navigate("dashboard")}
-              >
-                <HomeDashboardIcon />
-                <span>My Dashboard</span>
-              </button>
-            </>
-          )}
-
           {/* ── Features — visible to all ──────────────────── */}
           <p className="navigation-label">FEATURES</p>
 
@@ -349,6 +392,38 @@ function Sidebar({ activePage, isOpen, onNavigate, onClose }) {
             <span>AI</span>
           </button>
 
+          <button
+            className={activePage === "videos" ? "active" : ""}
+            onClick={() => navigate("videos")}
+          >
+            <VideoTutorialIcon />
+            <span>Knowledgeable Videos</span>
+          </button>
+
+          <button
+            className={activePage === "events" ? "active" : ""}
+            onClick={() => navigate("events")}
+          >
+            <EventsIcon />
+            <span>Events &amp; Workshops</span>
+          </button>
+
+          <button
+            className={activePage === "news" ? "active" : ""}
+            onClick={() => navigate("news")}
+          >
+            <NewsIcon />
+            <span>Industry News</span>
+          </button>
+
+          <button
+            className={activePage === "live-sessions" ? "active" : ""}
+            onClick={() => navigate("live-sessions")}
+          >
+            <LiveSessionsIcon />
+            <span>Live Sessions &amp; Queue</span>
+          </button>
+
           {/* ── Account — visible to all ───────────────────── */}
           <p className="navigation-label">ACCOUNT</p>
 
@@ -358,6 +433,14 @@ function Sidebar({ activePage, isOpen, onNavigate, onClose }) {
           >
             <SettingIcon />
             <span>Settings</span>
+          </button>
+
+          <button
+            className={activePage === "tickets" ? "active" : ""}
+            onClick={() => navigate("tickets")}
+          >
+            <TicketIcon />
+            <span>Raise a Ticket</span>
           </button>
         </nav>
       </aside>
