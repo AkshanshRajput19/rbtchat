@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useCallback } from "react";
 import DynamicHomeWallpaper from "./DynamicHomeWallpaper";
 import "./SnapRB.css";
 
@@ -44,71 +44,198 @@ const SAMPLE_STORIES = [
   },
 ];
 
-export default function SnapRB({ onOpenChats, currentUser }) {
+export default function SnapRB({ onOpenChats, onNavigate, currentUser, onToggleSidebar, isSidebarOpen }) {
+  const [isSnapRBOpen, setIsSnapRBOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
   const [activeTab, setActiveTab] = useState("camera"); // camera | stories | gallery
   const [selectedFilter, setSelectedFilter] = useState("cyberpunk");
+  const [cameraStatus, setCameraStatus] = useState("idle"); // idle | loading | active | fallback | unsupported
   const [isCameraActive, setIsCameraActive] = useState(false);
+  const [cameraError, setCameraError] = useState(null);
   const [capturedSnaps, setCapturedSnaps] = useState([]);
   const [activeStoryIndex, setActiveStoryIndex] = useState(null);
   const [snapText, setSnapText] = useState("");
-  const [isZenMode, setIsZenMode] = useState(false);
-  const [cameraError, setCameraError] = useState(null);
   const [flashAnimation, setFlashAnimation] = useState(false);
+  const [previewSnapModal, setPreviewSnapModal] = useState(null);
 
   const videoRef = useRef(null);
   const streamRef = useRef(null);
-  const canvasRef = useRef(null);
 
-  // Initialize Camera Stream
-  const startCamera = async () => {
-    setCameraError(null);
-    try {
-      if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
-        const stream = await navigator.mediaDevices.getUserMedia({
-          video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: "user" },
-          audio: false,
-        });
-        streamRef.current = stream;
-        if (videoRef.current) {
-          videoRef.current.srcObject = stream;
-          videoRef.current.play();
-        }
-        setIsCameraActive(true);
-      } else {
-        setCameraError("Camera device not supported on this browser.");
-      }
-    } catch (err) {
-      console.warn("Camera access fallback:", err);
-      setCameraError("Camera access preview mode enabled (click Snap to capture high-tech test frames).");
-      setIsCameraActive(false);
-    }
-  };
+  // App Launcher Dock Items (Top 5 Core Apps)
+  const DOCK_APPS = [
+    {
+      id: "snaprb",
+      name: "SnapRB",
+      type: "custom_app",
+      iconSrc: "/snaprb-logo.png",
+      badge: "App",
+      color: "#facc15",
+    },
+    {
+      id: "chats",
+      name: "Chats",
+      action: () => onOpenChats?.(),
+      iconEmoji: "💬",
+      badge: "Core",
+      color: "#ec4899",
+    },
+    {
+      id: "ai",
+      name: "AI Studio",
+      action: () => onNavigate?.("ai"),
+      iconEmoji: "✨",
+      badge: "AI",
+      color: "#8b5cf6",
+    },
+    {
+      id: "dashboard",
+      name: "Dashboard",
+      action: () => onNavigate?.("dashboard"),
+      iconEmoji: "📊",
+      badge: "Stats",
+      color: "#06b6d4",
+    },
+    {
+      id: "subscription",
+      name: "Plans",
+      action: () => onNavigate?.("subscription"),
+      iconEmoji: "💳",
+      badge: "Pro",
+      color: "#10b981",
+    },
+  ];
 
-  const stopCamera = () => {
+  // Stop camera stream tracks cleanly and immediately
+  const stopCamera = useCallback(() => {
     if (streamRef.current) {
-      streamRef.current.getTracks().forEach((track) => track.stop());
+      streamRef.current.getTracks().forEach((track) => {
+        try {
+          track.stop();
+        } catch (e) {
+          console.warn("Track stop error:", e);
+        }
+      });
       streamRef.current = null;
     }
+    if (videoRef.current) {
+      videoRef.current.srcObject = null;
+    }
     setIsCameraActive(false);
-  };
+    setCameraStatus("idle");
+  }, []);
 
+  // Start camera with clean error handling and fast hardware handshake
+  const startCamera = useCallback(async () => {
+    setCameraStatus("loading");
+    setCameraError(null);
+
+    try {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        setCameraStatus("unsupported");
+        setCameraError("Camera device access is not supported on this browser.");
+        return;
+      }
+
+      // Stop any existing stream first
+      if (streamRef.current) {
+        streamRef.current.getTracks().forEach((t) => t.stop());
+      }
+
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: {
+          width: { ideal: 1280, max: 1920 },
+          height: { ideal: 720, max: 1080 },
+          facingMode: "user",
+        },
+        audio: false,
+      });
+
+      streamRef.current = stream;
+
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+        try {
+          await videoRef.current.play();
+        } catch (playErr) {
+          console.warn("Video autoplay notice:", playErr);
+        }
+      }
+
+      setCameraStatus("active");
+      setIsCameraActive(true);
+    } catch (err) {
+      console.warn("Camera hardware access fallback:", err);
+      setCameraStatus("fallback");
+      setCameraError(
+        err.name === "NotAllowedError" || err.name === "PermissionDeniedError"
+          ? "Camera permission was not granted. You can use Cyber Simulation Mode or click Re-connect below."
+          : "Camera is currently busy or disconnected. Cyber Simulation Mode is active."
+      );
+      setIsCameraActive(false);
+    }
+  }, []);
+
+  // Connect video element ref if it mounts while stream is already ready
   useEffect(() => {
-    startCamera();
+    if (isCameraActive && streamRef.current && videoRef.current) {
+      if (videoRef.current.srcObject !== streamRef.current) {
+        videoRef.current.srcObject = streamRef.current;
+        videoRef.current.play().catch(() => {});
+      }
+    }
+  }, [isCameraActive, isSnapRBOpen]);
+
+  // Manage camera lifecycle strictly based on app open/close state & tab
+  useEffect(() => {
+    if (isSnapRBOpen && activeTab === "camera") {
+      startCamera();
+    } else {
+      stopCamera();
+    }
+
     return () => {
       stopCamera();
     };
-  }, []);
+  }, [isSnapRBOpen, activeTab, startCamera, stopCamera]);
 
-  // Snap Capture action
+  // Real Canvas High-Resolution Snap Capture
   const takeSnap = () => {
     setFlashAnimation(true);
     setTimeout(() => setFlashAnimation(false), 300);
 
+    let photoUrl = null;
+    if (isCameraActive && videoRef.current && videoRef.current.videoWidth > 0) {
+      try {
+        const video = videoRef.current;
+        const canvas = document.createElement("canvas");
+        canvas.width = video.videoWidth || 1280;
+        canvas.height = video.videoHeight || 720;
+        const ctx = canvas.getContext("2d");
+
+        // Mirror horizontally
+        ctx.translate(canvas.width, 0);
+        ctx.scale(-1, 1);
+
+        // Apply selected filter to canvas
+        const activeFilterObj = AR_FILTERS.find((f) => f.id === selectedFilter);
+        if (activeFilterObj && activeFilterObj.css !== "none") {
+          ctx.filter = activeFilterObj.css;
+        }
+
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+        photoUrl = canvas.toDataURL("image/jpeg", 0.92);
+      } catch (err) {
+        console.warn("Canvas snap capture error:", err);
+      }
+    }
+
+    const activeFilterObj = AR_FILTERS.find((f) => f.id === selectedFilter);
     const newSnap = {
       id: `snap_${Date.now()}`,
       timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-      filter: selectedFilter,
+      filter: activeFilterObj?.name || "Original",
       caption: snapText || "⚡ Captured on SnapRB",
+      image: photoUrl,
       gradient: "linear-gradient(135deg, #1e1b4b 0%, #0f172a 100%)",
       likes: 1,
     };
@@ -117,277 +244,434 @@ export default function SnapRB({ onOpenChats, currentUser }) {
     setSnapText("");
   };
 
+  const handleAppLaunch = (app) => {
+    if (app.id === "snaprb") {
+      setIsSnapRBOpen(true);
+    } else if (app.action) {
+      app.action();
+    }
+  };
+
+  const handleSearchSubmit = (e) => {
+    e.preventDefault();
+    const query = searchQuery.trim().toLowerCase();
+    if (!query) return;
+
+    if (query.includes("snap") || query.includes("cam") || query.includes("photo")) {
+      setIsSnapRBOpen(true);
+    } else if (query.includes("chat") || query.includes("msg") || query.includes("inbox")) {
+      onOpenChats?.();
+    } else if (query.includes("ai") || query.includes("bot") || query.includes("gpt")) {
+      onNavigate?.("ai");
+    } else if (query.includes("dash") || query.includes("stat") || query.includes("admin")) {
+      onNavigate?.("dashboard");
+    } else if (query.includes("user") || query.includes("member")) {
+      onNavigate?.("users");
+    } else if (query.includes("plan") || query.includes("sub") || query.includes("price")) {
+      onNavigate?.("subscription");
+    } else {
+      onNavigate?.("ai");
+    }
+  };
+
+  const filteredApps = searchQuery
+    ? DOCK_APPS.filter((a) => a.name.toLowerCase().includes(searchQuery.toLowerCase()))
+    : DOCK_APPS;
+
   return (
-    <div className="snaprb-page-wrapper">
-      {/* 3D High-Tech Laser Wallpaper Background */}
+    <div className="home-os-wrapper">
+      {/* Static 16K Ultra-HD Mountain Landscape Wallpaper */}
       <DynamicHomeWallpaper />
 
-      {/* Floating Logo Button (Only Logo, No Text) */}
-      <div className="snaprb-zen-bar">
+      {/* Top-Right 3-Dots Menu Button */}
+      <div className="home-top-bar">
         <button
-          className={`snaprb-zen-toggle ${isZenMode ? "active" : ""}`}
-          onClick={() => setIsZenMode(!isZenMode)}
-          aria-label={isZenMode ? "Open SnapRB" : "Hide SnapRB"}
-          title={isZenMode ? "Open SnapRB" : "Hide SnapRB"}
+          type="button"
+          className="home-3dots-btn"
+          onClick={onToggleSidebar}
+          aria-label="Open Sidebar & Navigation"
+          title="Open Dashboard & Navigation (⋮)"
         >
-          <img src="/snaprb-logo.png" alt="SnapRB Logo" className="snaprb-mini-logo" />
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor">
+            <circle cx="12" cy="5" r="2.2" />
+            <circle cx="12" cy="12" r="2.2" />
+            <circle cx="12" cy="19" r="2.2" />
+          </svg>
         </button>
       </div>
 
-      {/* Main SnapRB Glassmorphism Container */}
-      {!isZenMode && (
-        <div className="snaprb-main-container">
-          {/* Header Bar */}
-          <header className="snaprb-header">
-            <div className="snaprb-brand-title">
-              <img src="/snaprb-logo.png" alt="SnapRB Logo" className="snaprb-app-logo" />
-              <div className="snaprb-title-text">
-                <h1>SnapRB</h1>
-                <span className="snaprb-tagline">3D Cyber Media &amp; Instant Snap Studio</span>
+      {/* Main Home Desktop Surface */}
+      <main className="home-desktop-surface">
+        {/* App Launcher Dock */}
+        <section className="home-apps-dock" aria-label="Apps Dock">
+          {filteredApps.map((app) => (
+            <button
+              key={app.id}
+              type="button"
+              className="home-app-tile"
+              onClick={() => handleAppLaunch(app)}
+              title={`Launch ${app.name}`}
+            >
+              <div
+                className="home-app-icon-wrapper"
+                style={{
+                  boxShadow: app.id === "snaprb" ? "0 8px 24px rgba(250, 204, 21, 0.45)" : undefined,
+                }}
+              >
+                {app.iconSrc ? (
+                  <img src={app.iconSrc} alt={app.name} className="home-app-custom-icon" />
+                ) : (
+                  <span className="home-app-emoji-icon">{app.iconEmoji}</span>
+                )}
               </div>
-            </div>
-
-            <div className="snaprb-status-badge">
-              <span className="snaprb-pulse-dot" />
-              <strong>SNAP ENGINE v2.6 ACTIVE</strong>
-            </div>
-          </header>
-
-          {/* Navigation Tabs */}
-          <nav className="snaprb-tabs-row">
-            <button
-              className={`snaprb-tab-btn ${activeTab === "camera" ? "active" : ""}`}
-              onClick={() => setActiveTab("camera")}
-            >
-              📷 Instant Studio
+              <span className="home-app-label">{app.name}</span>
             </button>
-            <button
-              className={`snaprb-tab-btn ${activeTab === "stories" ? "active" : ""}`}
-              onClick={() => setActiveTab("stories")}
-            >
-              🔥 Ephemeral Stories
-            </button>
-            <button
-              className={`snaprb-tab-btn ${activeTab === "gallery" ? "active" : ""}`}
-              onClick={() => setActiveTab("gallery")}
-            >
-              ✨ My Snaps ({capturedSnaps.length})
-            </button>
-          </nav>
+          ))}
+        </section>
 
-          {/* Content Area */}
-          {activeTab === "camera" && (
-            <div className="snaprb-studio-layout">
-              {/* Viewfinder Card */}
-              <div className="snaprb-viewfinder-card">
-                <div className={`snaprb-camera-viewport ${flashAnimation ? "snap-flash" : ""}`}>
-                  {isCameraActive ? (
+        {/* Cyber Search & Prompt Bar */}
+        <form className="home-search-container" onSubmit={handleSearchSubmit}>
+          <div className="home-search-bar">
+            <span className="home-search-icon">⚡</span>
+            <input
+              type="text"
+              className="home-search-input"
+              placeholder="Ask anything, find apps, chats or jump to..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                className="home-search-clear-btn"
+                onClick={() => setSearchQuery("")}
+              >
+                ✕
+              </button>
+            )}
+          </div>
+        </form>
+      </main>
+
+      {/* SnapRB Cyber Studio App Modal (Opens ONLY on user click) */}
+      {isSnapRBOpen && (
+        <div
+          className="snaprb-app-modal-backdrop"
+          onClick={() => {
+            stopCamera();
+            setIsSnapRBOpen(false);
+          }}
+        >
+          <div className="snaprb-app-modal-window" onClick={(e) => e.stopPropagation()}>
+            {/* Modal Header */}
+            <header className="snaprb-header">
+              <div className="snaprb-brand-title">
+                <img src="/snaprb-logo.png" alt="SnapRB Logo" className="snaprb-app-logo" />
+                <div className="snaprb-title-text">
+                  <h1>SnapRB</h1>
+                  <span className="snaprb-tagline">3D Instant Camera &amp; Snap Studio</span>
+                </div>
+              </div>
+
+              <div className="snaprb-header-right">
+                <div className="snaprb-status-badge">
+                  <span className="snaprb-pulse-dot" />
+                  <strong>{isCameraActive ? "LIVE CAMERA" : "STUDIO ACTIVE"}</strong>
+                </div>
+
+                <button
+                  type="button"
+                  className="snaprb-close-window-btn"
+                  onClick={() => {
+                    stopCamera();
+                    setIsSnapRBOpen(false);
+                  }}
+                  title="Close SnapRB (Camera turns off)"
+                  aria-label="Close SnapRB"
+                >
+                  ✕
+                </button>
+              </div>
+            </header>
+
+            {/* Navigation Tabs */}
+            <nav className="snaprb-tabs-row">
+              <button
+                className={`snaprb-tab-btn ${activeTab === "camera" ? "active" : ""}`}
+                onClick={() => setActiveTab("camera")}
+              >
+                📷 Instant Studio
+              </button>
+              <button
+                className={`snaprb-tab-btn ${activeTab === "stories" ? "active" : ""}`}
+                onClick={() => setActiveTab("stories")}
+              >
+                🔥 Ephemeral Stories
+              </button>
+              <button
+                className={`snaprb-tab-btn ${activeTab === "gallery" ? "active" : ""}`}
+                onClick={() => setActiveTab("gallery")}
+              >
+                ✨ My Snaps ({capturedSnaps.length})
+              </button>
+            </nav>
+
+            {/* Camera Viewfinder & Controls */}
+            {activeTab === "camera" && (
+              <div className="snaprb-studio-layout">
+                <div className="snaprb-viewfinder-card">
+                  <div className={`snaprb-camera-viewport ${flashAnimation ? "snap-flash" : ""}`}>
+                    {/* Active Live Video Element */}
                     <video
                       ref={videoRef}
-                      className="snaprb-video-stream"
+                      className={`snaprb-video-stream ${isCameraActive ? "is-playing" : "is-hidden"}`}
                       style={{
                         filter: AR_FILTERS.find((f) => f.id === selectedFilter)?.css || "none",
                       }}
                       autoPlay
                       playsInline
                       muted
-                    />
-                  ) : (
-                    <div
-                      className="snaprb-camera-fallback"
-                      style={{
-                        filter: AR_FILTERS.find((f) => f.id === selectedFilter)?.css || "none",
+                      onPlaying={() => {
+                        setCameraStatus("active");
+                        setIsCameraActive(true);
                       }}
-                    >
-                      <div className="snaprb-reticle-box">
-                        <span className="reticle-corner top-left" />
-                        <span className="reticle-corner top-right" />
-                        <span className="reticle-corner bottom-left" />
-                        <span className="reticle-corner bottom-right" />
-                        <div className="reticle-center">
-                          <span className="reticle-laser-dot" />
-                          <p>QUANTUM OPTIC SENSOR READY</p>
-                        </div>
-                      </div>
-                    </div>
-                  )}
+                    />
 
-                  {/* Laser Grid HUD Overlay */}
-                  <div className="snaprb-hud-overlay">
-                    <div className="hud-top-info">
-                      <span>● REC 4K 60FPS</span>
-                      <span>ISO 800 • AI FILTER ON</span>
-                    </div>
-                    {snapText && (
-                      <div className="hud-caption-bubble">
-                        <span>💬 {snapText}</span>
+                    {/* Camera Loading Scanner State */}
+                    {cameraStatus === "loading" && (
+                      <div className="snaprb-camera-loading-state">
+                        <div className="snaprb-cyber-spinner" />
+                        <p>⚡ INITIALIZING QUANTUM OPTIC SENSOR...</p>
                       </div>
                     )}
-                  </div>
-                </div>
 
-                {/* Caption Input & Shutter Bar */}
-                <div className="snaprb-controls-bar">
-                  <input
-                    type="text"
-                    className="snaprb-caption-input"
-                    placeholder="Add snap caption, laser tag or vibe..."
-                    value={snapText}
-                    onChange={(e) => setSnapText(e.target.value)}
-                    maxLength={60}
-                  />
-
-                  <div className="snaprb-shutter-row">
-                    <button
-                      type="button"
-                      className="snaprb-shutter-btn"
-                      onClick={takeSnap}
-                      title="Take High-Tech Snap"
-                    >
-                      <span className="shutter-inner-glow" />
-                      <span className="shutter-icon">⚡</span>
-                    </button>
-                  </div>
-                </div>
-
-                {/* AR Filter Carousel */}
-                <div className="snaprb-filters-carousel">
-                  <p className="filters-title">AR LASER &amp; TECH FILTERS:</p>
-                  <div className="filters-list">
-                    {AR_FILTERS.map((f) => (
-                      <button
-                        key={f.id}
-                        type="button"
-                        className={`filter-pill ${selectedFilter === f.id ? "active" : ""}`}
-                        onClick={() => setSelectedFilter(f.id)}
-                      >
-                        <span className="filter-emoji">{f.icon}</span>
-                        <span>{f.name}</span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </div>
-
-              {/* Sidebar Quick Stories & Tips */}
-              <aside className="snaprb-side-panel">
-                <div className="snaprb-side-card">
-                  <h3 className="side-card-title">🔥 Trending Snap Stories</h3>
-                  <div className="side-stories-list">
-                    {SAMPLE_STORIES.map((st, i) => (
+                    {/* Camera Fallback / Cyber Simulation Viewfinder */}
+                    {!isCameraActive && cameraStatus !== "loading" && (
                       <div
-                        key={st.id}
-                        className="side-story-item"
-                        onClick={() => {
-                          setActiveStoryIndex(i);
-                          setActiveTab("stories");
+                        className="snaprb-camera-fallback"
+                        style={{
+                          filter: AR_FILTERS.find((f) => f.id === selectedFilter)?.css || "none",
                         }}
                       >
-                        <div className="story-avatar-ring">{st.avatar}</div>
-                        <div className="story-meta">
-                          <strong>{st.user}</strong>
-                          <span>{st.caption}</span>
+                        <div className="snaprb-reticle-box">
+                          <span className="reticle-corner top-left" />
+                          <span className="reticle-corner top-right" />
+                          <span className="reticle-corner bottom-left" />
+                          <span className="reticle-corner bottom-right" />
+                          <div className="reticle-center">
+                            <span className="reticle-laser-dot" />
+                            <p>CYBER SIMULATION VIEW READY</p>
+                            <button
+                              type="button"
+                              className="snaprb-reconnect-btn"
+                              onClick={startCamera}
+                            >
+                              🔄 Re-connect Camera
+                            </button>
+                          </div>
                         </div>
-                        <span className="story-time">{st.time}</span>
                       </div>
-                    ))}
+                    )}
+
+                    {/* Laser HUD Overlay */}
+                    <div className="snaprb-hud-overlay">
+                      <div className="hud-top-info">
+                        <span>● REC 4K 60FPS</span>
+                        <span>{isCameraActive ? "OPTIC SENSOR ON" : "CYBER SIM MODE"}</span>
+                      </div>
+                      {snapText && (
+                        <div className="hud-caption-bubble">
+                          <span>💬 {snapText}</span>
+                        </div>
+                      )}
+                    </div>
                   </div>
-                </div>
 
-                <div className="snaprb-side-card tech-card">
-                  <h3 className="side-card-title">⚡ SnapRB Features</h3>
-                  <ul className="snaprb-feature-list">
-                    <li>✨ <strong>Ultra 4K Dynamic Viewfinder</strong> with real-time AR filters.</li>
-                    <li>🔒 <strong>Encrypted Snap Sharing</strong> directly to RBTChat rooms.</li>
-                    <li>💰 <strong>Fintech &amp; Tech Overlays</strong> with animated currency glyphs.</li>
-                    <li>🕶️ <strong>Zen Mode Support</strong> for pure 3D laser wallpaper viewing.</li>
-                  </ul>
-                </div>
-              </aside>
-            </div>
-          )}
+                  {/* Caption Bar & Shutter */}
+                  <div className="snaprb-controls-bar">
+                    <input
+                      type="text"
+                      className="snaprb-caption-input"
+                      placeholder="Add snap caption, laser tag or vibe..."
+                      value={snapText}
+                      onChange={(e) => setSnapText(e.target.value)}
+                      maxLength={60}
+                    />
 
-          {/* Stories Tab */}
-          {activeTab === "stories" && (
-            <div className="snaprb-stories-view">
-              <div className="stories-reel-grid">
-                {SAMPLE_STORIES.map((story, idx) => (
-                  <div
-                    key={story.id}
-                    className={`story-reel-card ${activeStoryIndex === idx ? "highlighted" : ""}`}
-                    style={{ background: story.gradient }}
-                    onClick={() => setActiveStoryIndex(idx)}
-                  >
-                    <div className="story-reel-header">
-                      <div className="story-reel-user">
-                        <span className="story-reel-avatar">{story.avatar}</span>
-                        <strong>{story.user}</strong>
-                      </div>
-                      <span className="story-reel-filter">{story.filter}</span>
-                    </div>
-
-                    <div className="story-reel-body">
-                      <p className="story-reel-text">&ldquo;{story.caption}&rdquo;</p>
-                    </div>
-
-                    <div className="story-reel-footer">
-                      <span>❤️ {story.likes} Likes</span>
+                    <div className="snaprb-shutter-row">
                       <button
-                        className="story-send-btn"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onOpenChats?.();
-                        }}
+                        type="button"
+                        className="snaprb-shutter-btn"
+                        onClick={takeSnap}
+                        title="Take Instant Snap"
                       >
-                        Send to Chat 💬
+                        <span className="shutter-icon">⚡</span>
                       </button>
                     </div>
                   </div>
-                ))}
-              </div>
-            </div>
-          )}
 
-          {/* My Snaps Gallery */}
-          {activeTab === "gallery" && (
-            <div className="snaprb-gallery-view">
-              {capturedSnaps.length === 0 ? (
-                <div className="gallery-empty-card">
-                  <div className="empty-icon">📷</div>
-                  <h3>No Snaps Captured Yet</h3>
-                  <p>Head over to the Instant Studio and press the shutter button to take your first snap!</p>
-                  <button
-                    className="gallery-start-btn"
-                    onClick={() => setActiveTab("camera")}
-                  >
-                    ⚡ Open Camera Studio
-                  </button>
-                </div>
-              ) : (
-                <div className="gallery-snaps-grid">
-                  {capturedSnaps.map((snap) => (
-                    <div key={snap.id} className="gallery-snap-card" style={{ background: snap.gradient }}>
-                      <div className="snap-card-header">
-                        <span className="snap-time">⏰ {snap.timestamp}</span>
-                        <span className="snap-badge">Filter: {snap.filter}</span>
-                      </div>
-                      <div className="snap-card-content">
-                        <p>{snap.caption}</p>
-                      </div>
-                      <div className="snap-card-actions">
+                  {/* Filter Pills */}
+                  <div className="snaprb-filters-carousel">
+                    <p className="filters-title">AR LASER &amp; TECH FILTERS:</p>
+                    <div className="filters-list">
+                      {AR_FILTERS.map((f) => (
                         <button
-                          className="snap-action-btn"
-                          onClick={() => onOpenChats?.()}
+                          key={f.id}
+                          type="button"
+                          className={`filter-pill ${selectedFilter === f.id ? "active" : ""}`}
+                          onClick={() => setSelectedFilter(f.id)}
                         >
-                          Share to Chat 🚀
+                          <span className="filter-emoji">{f.icon}</span>
+                          <span>{f.name}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Side Panel */}
+                <aside className="snaprb-side-panel">
+                  <div className="snaprb-side-card">
+                    <h3 className="side-card-title">🔥 Trending Snap Stories</h3>
+                    <div className="side-stories-list">
+                      {SAMPLE_STORIES.map((st, i) => (
+                        <div
+                          key={st.id}
+                          className="side-story-item"
+                          onClick={() => {
+                            setActiveStoryIndex(i);
+                            setActiveTab("stories");
+                          }}
+                        >
+                          <div className="story-avatar-ring">{st.avatar}</div>
+                          <div className="story-meta">
+                            <strong>{st.user}</strong>
+                            <span>{st.caption}</span>
+                          </div>
+                          <span className="story-time">{st.time}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="snaprb-side-card tech-card">
+                    <h3 className="side-card-title">⚡ SnapRB Studio</h3>
+                    <ul className="snaprb-feature-list">
+                      <li>📷 <strong>Live Camera Stream</strong> automatically turns OFF when closed.</li>
+                      <li>🖼️ <strong>Instant Photo Capture</strong> with real-time AR filters.</li>
+                      <li>🔒 <strong>Encrypted Snap Sharing</strong> directly to RBTChat rooms.</li>
+                    </ul>
+                  </div>
+                </aside>
+              </div>
+            )}
+
+            {/* Stories Tab */}
+            {activeTab === "stories" && (
+              <div className="snaprb-stories-view">
+                <div className="stories-reel-grid">
+                  {SAMPLE_STORIES.map((story, idx) => (
+                    <div
+                      key={story.id}
+                      className={`story-reel-card ${activeStoryIndex === idx ? "highlighted" : ""}`}
+                      style={{ background: story.gradient }}
+                      onClick={() => setActiveStoryIndex(idx)}
+                    >
+                      <div className="story-reel-header">
+                        <div className="story-reel-user">
+                          <span className="story-reel-avatar">{story.avatar}</span>
+                          <strong>{story.user}</strong>
+                        </div>
+                        <span className="story-reel-filter">{story.filter}</span>
+                      </div>
+
+                      <div className="story-reel-body">
+                        <p className="story-reel-text">&ldquo;{story.caption}&rdquo;</p>
+                      </div>
+
+                      <div className="story-reel-footer">
+                        <span>❤️ {story.likes} Likes</span>
+                        <button
+                          className="story-send-btn"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            stopCamera();
+                            setIsSnapRBOpen(false);
+                            onOpenChats?.();
+                          }}
+                        >
+                          Send to Chat 💬
                         </button>
                       </div>
                     </div>
                   ))}
                 </div>
-              )}
-            </div>
-          )}
+              </div>
+            )}
+
+            {/* My Snaps Gallery */}
+            {activeTab === "gallery" && (
+              <div className="snaprb-gallery-view">
+                {capturedSnaps.length === 0 ? (
+                  <div className="gallery-empty-card">
+                    <div className="empty-icon">📷</div>
+                    <h3>No Snaps Captured Yet</h3>
+                    <p>Head over to the Instant Studio and press the shutter button to take your first snap!</p>
+                    <button
+                      className="gallery-start-btn"
+                      onClick={() => setActiveTab("camera")}
+                    >
+                      ⚡ Open Camera Studio
+                    </button>
+                  </div>
+                ) : (
+                  <div className="gallery-snaps-grid">
+                    {capturedSnaps.map((snap) => (
+                      <div
+                        key={snap.id}
+                        className="gallery-snap-card"
+                        style={{ background: snap.gradient }}
+                      >
+                        {snap.image ? (
+                          <div className="snap-image-preview-wrapper">
+                            <img src={snap.image} alt="Snap preview" className="snap-captured-img" />
+                          </div>
+                        ) : null}
+                        <div className="snap-card-header">
+                          <span className="snap-time">⏰ {snap.timestamp}</span>
+                          <span className="snap-badge">Filter: {snap.filter}</span>
+                        </div>
+                        <div className="snap-card-content">
+                          <p>{snap.caption}</p>
+                        </div>
+                        <div className="snap-card-actions">
+                          {snap.image && (
+                            <a
+                              href={snap.image}
+                              download={`snap_${Date.now()}.jpg`}
+                              className="snap-download-btn"
+                            >
+                              ⬇️ Download
+                            </a>
+                          )}
+                          <button
+                            className="snap-action-btn"
+                            onClick={() => {
+                              stopCamera();
+                              setIsSnapRBOpen(false);
+                              onOpenChats?.();
+                            }}
+                          >
+                            Share to Chat 🚀
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
         </div>
       )}
     </div>

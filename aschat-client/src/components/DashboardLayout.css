@@ -8,6 +8,63 @@
   font-family: Inter, Arial, sans-serif;
 }
 
+/* ── Home Page Fullscreen Experience ────────────────────────── */
+.dashboard-shell-home {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+}
+
+.dashboard-shell-home .dashboard-sidebar {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 308px;
+  flex-basis: 308px;
+  z-index: 60;
+  transform: translateX(-100%);
+  box-shadow: 0 0 50px rgba(0, 0, 0, 0.9);
+  transition: transform 240ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.dashboard-shell-home .dashboard-sidebar.open {
+  width: 308px;
+  transform: translateX(0);
+}
+
+.dashboard-shell-home .sidebar-backdrop {
+  position: fixed;
+  z-index: 55;
+  inset: 0;
+  display: block;
+  pointer-events: none;
+  opacity: 0;
+  background: rgba(5, 7, 13, 0.65);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  border: 0;
+  transition: opacity 220ms ease;
+}
+
+.dashboard-shell-home .sidebar-backdrop.visible {
+  pointer-events: auto;
+  opacity: 1;
+}
+
+.dashboard-shell-home .dashboard-main {
+  width: 100vw;
+  height: 100vh;
+}
+
+.dashboard-shell-home .dashboard-content,
+.dashboard-content-home {
+  padding: 0 !important;
+  height: 100vh !important;
+  overflow-y: auto !important;
+}
+
 .dashboard-sidebar {
   position: relative;
   z-index: 40;

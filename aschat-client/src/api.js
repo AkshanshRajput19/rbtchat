@@ -49,6 +49,11 @@ export async function updateUserProfile(profileData) {
   return res.data;
 }
 
+export async function checkUsernameAvailability(username) {
+  const res = await api.get(`/users/check-username`, { params: { username } });
+  return res.data;
+}
+
 export async function getApprovalStatus() {
   const res = await api.get(`/users/approval-status`);
   return res.data;

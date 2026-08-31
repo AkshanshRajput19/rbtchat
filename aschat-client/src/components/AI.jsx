@@ -285,6 +285,21 @@ export default function AI({ currentUser }) {
     }
   };
 
+  const handleDeleteConversation = (e, id) => {
+    e.stopPropagation();
+    const remaining = conversations.filter((c) => c.id !== id);
+    if (remaining.length === 0) {
+      const fresh = [createConversation()];
+      setConversations(fresh);
+      setActiveConversationId(fresh[0].id);
+    } else {
+      setConversations(remaining);
+      if (activeConversationId === id) {
+        setActiveConversationId(remaining[0].id);
+      }
+    }
+  };
+
   return (
     <div className={`ai-page ${document.documentElement.dataset.theme === "light" ? "light" : "dark"}`}>
        <div className={`ai-container ${sidebarOpen ? "" : "sidebar-hidden"}`}>
@@ -316,18 +331,41 @@ export default function AI({ currentUser }) {
             <p className="history-title">Recent Chats</p>
 
             {filteredConversations.map((conversation) => (
-              <button
+              <div
                 key={conversation.id}
-                type="button"
-                className={`history-item ${conversation.id === activeConversation?.id ? "active" : ""}`}
-                onClick={() => {
-                  setActiveConversationId(conversation.id);
-                  setError("");
-                }}
+                style={{ position: "relative", display: "flex", alignItems: "center", width: "100%" }}
               >
-                <span className="history-item-title">{conversation.title}</span>
-                <span className="history-item-preview">{getConversationPreview(conversation)}</span>
-              </button>
+                <button
+                  type="button"
+                  className={`history-item ${conversation.id === activeConversation?.id ? "active" : ""}`}
+                  style={{ width: "100%", paddingRight: "30px" }}
+                  onClick={() => {
+                    setActiveConversationId(conversation.id);
+                    setError("");
+                  }}
+                >
+                  <span className="history-item-title">{conversation.title}</span>
+                  <span className="history-item-preview">{getConversationPreview(conversation)}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={(e) => handleDeleteConversation(e, conversation.id)}
+                  title="Delete this chat"
+                  style={{
+                    position: "absolute",
+                    right: 8,
+                    background: "transparent",
+                    border: "none",
+                    color: "#94a3b8",
+                    cursor: "pointer",
+                    fontSize: "12px",
+                    padding: "4px",
+                    zIndex: 2,
+                  }}
+                >
+                  ✕
+                </button>
+              </div>
             ))}
           </div>
         </aside>

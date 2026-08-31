@@ -2,6 +2,7 @@ import "./Footer.css";
 import {
   FaWhatsapp,
   FaInstagram,
+  FaFacebook,
   FaLinkedinIn,
   FaYoutube,
   FaXTwitter,
@@ -41,6 +42,10 @@ function Footer() {
           </p>
 
           <div className="footer-socials">
+
+            <a href="https://facebook.com" target="_blank" rel="noreferrer" title="Facebook" aria-label="Facebook">
+              <FaFacebook />
+            </a>
 
             <a href="#">
               <FaWhatsapp />

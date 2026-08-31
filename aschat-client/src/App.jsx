@@ -54,21 +54,18 @@ const getInitialTheme = () => {
 };
 
 /**
- * Returns the correct default landing page after login based on role.
- * Admins and managers land on the Business Dashboard.
- * Regular users and viewers land directly on Chats — the core feature.
+ * Returns the correct default landing page after login.
+ * All users and admins land directly on the immersive Home screen.
  */
-function getDefaultPage(role) {
-  return ADMIN_ROLES.has(role) ? "dashboard" : "chats";
+function getDefaultPage() {
+  return "home";
 }
 
 function App() {
   const [publicView, setPublicView] = useState("landing");
   const [loginEmail, setLoginEmail] = useState("");
-  const [activePage, setActivePage] = useState("chats");
-  const [isSidebarOpen, setIsSidebarOpen] = useState(
-    () => window.innerWidth > 900
-  );
+  const [activePage, setActivePage] = useState("home");
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [theme, setTheme] = useState(getInitialTheme);
   const [session, setSession] = useState(() => {
     try {
@@ -89,8 +86,8 @@ function App() {
     localStorage.removeItem("rbtchatSession");
     setSession(null);
     setPublicView("landing");
-    setActivePage("chats");
-    setIsSidebarOpen(window.innerWidth > 900);
+    setActivePage("home");
+    setIsSidebarOpen(false);
   };
 
   useEffect(() => {
@@ -140,6 +137,17 @@ function App() {
     };
   }, []);
 
+  const handleNavigate = (nextPage) => {
+    setActivePage(nextPage);
+    if (nextPage === "home") {
+      setIsSidebarOpen(false);
+    } else if (window.innerWidth > 900) {
+      setIsSidebarOpen(true);
+    } else {
+      setIsSidebarOpen(false);
+    }
+  };
+
   const handleAuth = (authData) => {
     const nextSession = {
       token: authData.token,
@@ -149,8 +157,8 @@ function App() {
     localStorage.setItem("rbtchatSession", JSON.stringify(nextSession));
     setSession(nextSession);
 
-    // Navigate to the role-appropriate default page on login
-    setActivePage(getDefaultPage(authData.user?.role));
+    // Direct all users & admins to the Home screen on login
+    handleNavigate("home");
   };
 
   const handleLogout = () => {
@@ -192,7 +200,7 @@ function App() {
             onLogout={handleLogout}
             onApproved={(updatedUser) => {
               handleProfileUpdate({ ...updatedUser, approvalStatus: "approved" });
-              setActivePage(getDefaultPage(updatedUser?.role || userRole));
+              handleNavigate("home");
             }}
             theme={theme}
             onThemeChange={setTheme}
@@ -204,34 +212,39 @@ function App() {
     return (
       <ToastProvider>
         <RoleProvider currentUser={session.user}>
-          <div className="dashboard-shell">
+          <div className={`dashboard-shell ${activePage === "home" ? "dashboard-shell-home" : ""}`}>
             <Sidebar
               activePage={activePage}
               isOpen={isSidebarOpen}
-              onNavigate={setActivePage}
+              onNavigate={handleNavigate}
               onLogout={handleLogout}
               onClose={() => setIsSidebarOpen(false)}
             />
 
             <div className="dashboard-main">
-              <Header
-                currentUser={session.user}
-                page={activePage}
-                isSidebarOpen={isSidebarOpen}
-                onMenuClick={() => setIsSidebarOpen((isOpen) => !isOpen)}
-                theme={theme}
-                onThemeChange={setTheme}
-                onNavigate={setActivePage}
-                onLogout={handleLogout}
-                deferredPrompt={deferredPrompt}
-                promptInstall={promptInstall}
-              />
+              {activePage !== "home" && (
+                <Header
+                  currentUser={session.user}
+                  page={activePage}
+                  isSidebarOpen={isSidebarOpen}
+                  onMenuClick={() => setIsSidebarOpen((isOpen) => !isOpen)}
+                  theme={theme}
+                  onThemeChange={setTheme}
+                  onNavigate={handleNavigate}
+                  onLogout={handleLogout}
+                  deferredPrompt={deferredPrompt}
+                  promptInstall={promptInstall}
+                />
+              )}
 
-              <div className="dashboard-content">
+              <div className={`dashboard-content ${activePage === "home" ? "dashboard-content-home" : ""}`}>
                 {activePage === "home" ? (
                   <SnapRB
                     currentUser={session.user}
-                    onOpenChats={() => setActivePage("chats")}
+                    onOpenChats={() => handleNavigate("chats")}
+                    onNavigate={handleNavigate}
+                    onToggleSidebar={() => setIsSidebarOpen((open) => !open)}
+                    isSidebarOpen={isSidebarOpen}
                   />
                 ) : activePage === "dashboard" ? (
                   // Admin/manager → Business dashboard; regular user → personal dashboard
@@ -257,7 +270,7 @@ function App() {
                 ) : activePage === "tools" ? (
                   // Admin/manager only
                   <RoleGuard minRole="manager">
-                    <Tools />
+                    <Tools currentUser={session.user} onNavigate={setActivePage} />
                   </RoleGuard>
                 ) : activePage === "frontend" ? (
                   // Admin only

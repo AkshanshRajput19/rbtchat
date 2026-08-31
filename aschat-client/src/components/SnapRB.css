@@ -1,134 +1,316 @@
 /* ═══════════════════════════════════════════════════════════════════════════
-   SNAPRB APP STYLES (HOME TAB)
+   HOME DESKTOP OS LAUNCHER & SNAPRB CYBER APP STUDIO
 ═══════════════════════════════════════════════════════════════════════════ */
 
-.snaprb-page-wrapper {
+.home-os-wrapper {
   position: relative;
-  width: 100%;
-  min-height: 100%;
-  padding: 24px 28px 48px;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
   box-sizing: border-box;
-  overflow-x: hidden;
-  overflow-y: auto;
   display: flex;
   flex-direction: column;
+  justify-content: center;
   align-items: center;
+  user-select: none;
 }
 
-/* Floating Logo Button (Logo Only, No Text) */
-.snaprb-zen-bar {
-  position: sticky;
-  top: 14px;
-  z-index: 20;
-  margin-bottom: 16px;
-  align-self: flex-end;
+/* Top-Right 3-Dots Menu Button */
+.home-top-bar {
+  position: fixed;
+  top: 20px;
+  right: 24px;
+  z-index: 40;
 }
 
-.snaprb-zen-toggle {
-  width: 48px;
-  height: 48px;
-  padding: 0;
+.home-3dots-btn {
+  width: 46px;
+  height: 46px;
   border-radius: 14px;
   background: rgba(15, 20, 34, 0.85);
   border: 1.5px solid rgba(236, 72, 153, 0.45);
+  color: #ffffff;
   display: grid;
   place-items: center;
   cursor: pointer;
   box-shadow: 0 4px 20px rgba(236, 72, 153, 0.4);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
-  transition: all 200ms ease;
+  transition: all 180ms ease;
   outline: none;
 }
 
-.snaprb-zen-toggle:hover {
+.home-3dots-btn:hover {
   background: rgba(236, 72, 153, 0.3);
   border-color: #ec4899;
   transform: scale(1.08) translateY(-2px);
   box-shadow: 0 0 24px rgba(236, 72, 153, 0.7);
+  color: #f472b6;
 }
 
-.snaprb-zen-toggle:active {
+.home-3dots-btn:active {
   transform: scale(0.95);
 }
 
-.snaprb-mini-logo {
-  width: 38px;
-  height: 38px;
-  border-radius: 10px;
+/* Main Home Desktop Surface */
+.home-desktop-surface {
+  position: relative;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 32px;
+  max-width: 960px;
+  width: 90%;
+  margin-top: -60px;
+  animation: rbtFadeIn 300ms ease;
+}
+
+/* App Launcher Dock (New-Tab / OS Grid Style) */
+.home-apps-dock {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+  flex-wrap: nowrap;
+  padding: 18px 34px;
+  border-radius: 28px;
+  background: rgba(12, 16, 28, 0.72);
+  border: 1.5px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6), 0 0 30px rgba(236, 72, 153, 0.2);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+}
+
+.home-app-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  padding: 6px;
+  border-radius: 16px;
+  transition: transform 180ms ease;
+  font-family: inherit;
+  outline: none;
+}
+
+.home-app-tile:hover {
+  transform: translateY(-5px);
+}
+
+.home-app-icon-wrapper {
+  width: 58px;
+  height: 58px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1.5px solid rgba(255, 255, 255, 0.2);
+  display: grid;
+  place-items: center;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.4);
+  transition: all 180ms ease;
+  overflow: hidden;
+}
+
+.home-app-tile:hover .home-app-icon-wrapper {
+  border-color: #ec4899;
+  box-shadow: 0 0 20px rgba(236, 72, 153, 0.6);
+  background: rgba(236, 72, 153, 0.2);
+}
+
+.home-app-custom-icon {
+  width: 100%;
+  height: 100%;
   object-fit: cover;
+  border-radius: inherit;
   display: block;
 }
 
-/* Main SnapRB Glass Container */
-.snaprb-main-container {
-  position: relative;
-  z-index: 5;
-  width: 100%;
-  max-width: 1120px;
-  display: flex;
-  flex-direction: column;
-  gap: 22px;
-  animation: rbtFadeIn 250ms ease;
+.home-app-emoji-icon {
+  font-size: 26px;
 }
 
-/* Header */
+.home-app-label {
+  font-size: 12px;
+  font-weight: 800;
+  color: #ffffff;
+  letter-spacing: 0.02em;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.8);
+  white-space: nowrap;
+}
+
+/* Cyber Search & Prompt Bar */
+.home-search-container {
+  width: 100%;
+  max-width: 620px;
+}
+
+.home-search-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  height: 52px;
+  padding: 0 20px;
+  box-sizing: border-box;
+  background: rgba(15, 20, 34, 0.75);
+  border: 1.5px solid rgba(236, 72, 153, 0.45);
+  border-radius: 999px;
+  box-shadow: 0 12px 35px rgba(0, 0, 0, 0.55), 0 0 20px rgba(236, 72, 153, 0.25);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  transition: all 200ms ease;
+}
+
+.home-search-bar:focus-within {
+  border-color: #ec4899;
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.65), 0 0 30px rgba(236, 72, 153, 0.55);
+  background: rgba(15, 20, 34, 0.9);
+}
+
+.home-search-icon {
+  font-size: 18px;
+  color: #f472b6;
+  filter: drop-shadow(0 0 6px #ec4899);
+}
+
+.home-search-input {
+  flex: 1;
+  background: transparent;
+  border: none;
+  outline: none;
+  font-size: 14px;
+  font-weight: 600;
+  color: #ffffff;
+  font-family: inherit;
+}
+
+.home-search-input::placeholder {
+  color: #94a3b8;
+  font-weight: 500;
+}
+
+.home-search-clear-btn {
+  background: rgba(255, 255, 255, 0.1);
+  border: none;
+  color: #cbd5e1;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  transition: background 150ms ease;
+}
+
+.home-search-clear-btn:hover {
+  background: rgba(236, 72, 153, 0.5);
+  color: #ffffff;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   SNAPRB CYBER STUDIO MODAL WINDOW
+═══════════════════════════════════════════════════════════════════════════ */
+
+.snaprb-app-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: rgba(5, 8, 16, 0.78);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  box-sizing: border-box;
+  animation: rbtFadeIn 200ms ease;
+}
+
+.snaprb-app-modal-window {
+  position: relative;
+  width: 100%;
+  max-width: 1100px;
+  max-height: 88vh;
+  overflow-y: auto;
+  background: rgba(15, 20, 34, 0.92);
+  border: 1.5px solid rgba(236, 72, 153, 0.5);
+  border-radius: 24px;
+  padding: 24px;
+  box-sizing: border-box;
+  box-shadow: 0 25px 70px rgba(0, 0, 0, 0.85), 0 0 40px rgba(236, 72, 153, 0.3);
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  animation: appModalZoomIn 220ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes appModalZoomIn {
+  0% { transform: scale(0.92); opacity: 0; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+/* Modal Header */
 .snaprb-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  flex-wrap: wrap;
   gap: 16px;
-  padding: 20px 28px;
-  background: rgba(15, 20, 34, 0.78);
-  border: 1.5px solid rgba(236, 72, 153, 0.35);
-  border-radius: 20px;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  padding-bottom: 16px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
 }
 
 .snaprb-brand-title {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 14px;
 }
 
 .snaprb-app-logo {
-  width: 52px;
-  height: 52px;
+  width: 48px;
+  height: 48px;
   border-radius: 14px;
   object-fit: cover;
-  box-shadow: 0 0 18px rgba(236, 72, 153, 0.6);
+  box-shadow: 0 0 18px rgba(250, 204, 21, 0.6);
   border: 1.5px solid rgba(255, 255, 255, 0.2);
 }
 
 .snaprb-title-text h1 {
   margin: 0;
-  font-size: 26px;
+  font-size: 22px;
   font-weight: 900;
   color: #ffffff;
   letter-spacing: -0.02em;
-  background: linear-gradient(135deg, #ffffff 0%, #f472b6 60%, #06b6d4 100%);
+  background: linear-gradient(135deg, #ffffff 0%, #facc15 50%, #ec4899 100%);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
 }
 
 .snaprb-tagline {
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 600;
   color: #cbd5e1;
+}
+
+.snaprb-header-right {
+  display: flex;
+  align-items: center;
+  gap: 14px;
 }
 
 .snaprb-status-badge {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 6px 16px;
+  padding: 6px 14px;
   border-radius: 999px;
   background: rgba(236, 72, 153, 0.15);
   border: 1px solid rgba(236, 72, 153, 0.35);
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 800;
   letter-spacing: 0.06em;
   color: #f472b6;
@@ -143,34 +325,50 @@
   animation: snapPulse 1.5s infinite alternate;
 }
 
-@keyframes snapPulse {
-  0% { transform: scale(0.85); opacity: 0.7; }
-  100% { transform: scale(1.2); opacity: 1; }
+.snaprb-close-window-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: rgba(239, 68, 68, 0.18);
+  border: 1px solid rgba(239, 68, 68, 0.4);
+  color: #f87171;
+  font-size: 15px;
+  font-weight: 900;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  transition: all 160ms ease;
+}
+
+.snaprb-close-window-btn:hover {
+  background: #ef4444;
+  color: #ffffff;
+  box-shadow: 0 0 16px rgba(239, 68, 68, 0.6);
+  transform: scale(1.06);
 }
 
 /* Tabs Row */
 .snaprb-tabs-row {
   display: flex;
   align-items: center;
-  gap: 12px;
-  background: rgba(15, 20, 34, 0.7);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  gap: 10px;
+  background: rgba(0, 0, 0, 0.4);
+  border: 1px solid rgba(255, 255, 255, 0.08);
   padding: 6px;
-  border-radius: 16px;
-  backdrop-filter: blur(14px);
+  border-radius: 14px;
 }
 
 .snaprb-tab-btn {
   flex: 1;
-  padding: 12px 18px;
-  border-radius: 12px;
+  padding: 10px 16px;
+  border-radius: 10px;
   background: transparent;
   border: none;
   color: #cbd5e1;
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 800;
   cursor: pointer;
-  transition: all 180ms ease;
+  transition: all 160ms ease;
   font-family: inherit;
 }
 
@@ -188,12 +386,12 @@
 /* Studio Layout (Camera Viewfinder + Side Panel) */
 .snaprb-studio-layout {
   display: grid;
-  grid-template-columns: 1fr 340px;
-  gap: 22px;
+  grid-template-columns: 1fr 320px;
+  gap: 20px;
   align-items: start;
 }
 
-@media (max-width: 960px) {
+@media (max-width: 900px) {
   .snaprb-studio-layout {
     grid-template-columns: 1fr;
   }
@@ -203,24 +401,21 @@
 .snaprb-viewfinder-card {
   display: flex;
   flex-direction: column;
-  gap: 16px;
-  background: rgba(15, 20, 34, 0.78);
-  border: 1.5px solid rgba(236, 72, 153, 0.35);
-  border-radius: 20px;
-  padding: 20px;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  gap: 14px;
+  background: rgba(0, 0, 0, 0.35);
+  border: 1.5px solid rgba(236, 72, 153, 0.3);
+  border-radius: 18px;
+  padding: 16px;
 }
 
 .snaprb-camera-viewport {
   position: relative;
   width: 100%;
-  height: 420px;
-  border-radius: 16px;
+  height: 310px;
+  border-radius: 14px;
   overflow: hidden;
-  background: #000000;
-  border: 2px solid rgba(255, 255, 255, 0.15);
+  background: radial-gradient(circle at center, #111424 0%, #070913 100%);
+  border: 2px solid rgba(236, 72, 153, 0.35);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -231,23 +426,85 @@
   height: 100%;
   object-fit: cover;
   transform: scaleX(-1);
-  transition: filter 250ms ease;
+  transition: filter 250ms ease, opacity 250ms ease;
+}
+
+.snaprb-video-stream.is-playing {
+  opacity: 1;
+}
+
+.snaprb-video-stream.is-hidden {
+  opacity: 0;
+  position: absolute;
+  pointer-events: none;
+}
+
+/* Camera Loading Scanner State */
+.snaprb-camera-loading-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  z-index: 5;
+}
+
+.snaprb-cyber-spinner {
+  width: 50px;
+  height: 50px;
+  border: 3px solid rgba(236, 72, 153, 0.2);
+  border-top-color: #ec4899;
+  border-right-color: #facc15;
+  border-radius: 50%;
+  animation: cyberSpin 0.9s linear infinite;
+  box-shadow: 0 0 16px rgba(236, 72, 153, 0.5);
+}
+
+@keyframes cyberSpin {
+  to { transform: rotate(360deg); }
+}
+
+.snaprb-camera-loading-state p {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #f472b6;
+  text-shadow: 0 0 8px #ec4899;
 }
 
 .snaprb-camera-fallback {
   width: 100%;
   height: 100%;
-  background: radial-gradient(circle at center, #1e1b4b 0%, #090d16 100%);
+  background: radial-gradient(circle at center, #171b30 0%, #090d16 100%);
   display: flex;
   align-items: center;
   justify-content: center;
   position: relative;
 }
 
+.snaprb-reconnect-btn {
+  margin-top: 8px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(236, 72, 153, 0.25);
+  border: 1px solid #ec4899;
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 0 12px rgba(236, 72, 153, 0.4);
+  transition: all 160ms ease;
+}
+
+.snaprb-reconnect-btn:hover {
+  background: #ec4899;
+  transform: scale(1.05);
+}
+
 /* Camera HUD Reticle */
 .snaprb-reticle-box {
-  width: 240px;
-  height: 240px;
+  width: 220px;
+  height: 220px;
   border: 1px dashed rgba(236, 72, 153, 0.4);
   border-radius: 20px;
   position: relative;
@@ -257,8 +514,8 @@
 
 .reticle-corner {
   position: absolute;
-  width: 20px;
-  height: 20px;
+  width: 18px;
+  height: 18px;
   border-color: #ec4899;
   border-style: solid;
 }
@@ -276,22 +533,21 @@
 }
 
 .reticle-laser-dot {
-  width: 14px;
-  height: 14px;
+  width: 12px;
+  height: 12px;
   border-radius: 50%;
   background: #ec4899;
-  box-shadow: 0 0 16px #ec4899;
+  box-shadow: 0 0 14px #ec4899;
 }
 
 .reticle-center p {
   margin: 0;
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 800;
   letter-spacing: 0.08em;
   color: #f472b6;
 }
 
-/* Snap Flash Animation */
 .snap-flash {
   animation: shutterFlash 300ms ease;
 }
@@ -301,7 +557,6 @@
   100% { filter: brightness(1) contrast(1); }
 }
 
-/* HUD Overlay */
 .snaprb-hud-overlay {
   position: absolute;
   inset: 0;
@@ -309,7 +564,7 @@
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: 16px;
+  padding: 14px;
 }
 
 .hud-top-info {
@@ -339,17 +594,17 @@
 .snaprb-controls-bar {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 14px;
 }
 
 .snaprb-caption-input {
   flex: 1;
-  background: rgba(0, 0, 0, 0.4);
+  background: rgba(0, 0, 0, 0.5);
   border: 1.5px solid rgba(255, 255, 255, 0.15);
-  border-radius: 14px;
-  padding: 14px 18px;
+  border-radius: 12px;
+  padding: 12px 16px;
   color: #ffffff;
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 600;
   font-family: inherit;
   outline: none;
@@ -361,17 +616,12 @@
   box-shadow: 0 0 0 3px rgba(236, 72, 153, 0.35);
 }
 
-.snaprb-shutter-row {
-  display: flex;
-  align-items: center;
-}
-
 .snaprb-shutter-btn {
-  width: 58px;
-  height: 58px;
+  width: 52px;
+  height: 52px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #ec4899 0%, #a855f7 100%);
-  border: 3px solid #ffffff;
+  background: linear-gradient(135deg, #facc15 0%, #ec4899 100%);
+  border: 2.5px solid #ffffff;
   cursor: pointer;
   position: relative;
   display: grid;
@@ -382,7 +632,7 @@
 
 .snaprb-shutter-btn:hover {
   transform: scale(1.08);
-  box-shadow: 0 0 30px rgba(236, 72, 153, 0.9);
+  box-shadow: 0 0 30px rgba(250, 204, 21, 0.9);
 }
 
 .snaprb-shutter-btn:active {
@@ -390,19 +640,19 @@
 }
 
 .shutter-icon {
-  font-size: 22px;
+  font-size: 20px;
 }
 
 /* Filter Carousel */
 .snaprb-filters-carousel {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
 }
 
 .filters-title {
   margin: 0;
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 800;
   letter-spacing: 0.08em;
   color: #cbd5e1;
@@ -411,21 +661,21 @@
 .filters-list {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   overflow-x: auto;
-  padding-bottom: 4px;
+  padding-bottom: 2px;
 }
 
 .filter-pill {
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 8px 14px;
+  padding: 6px 12px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.05);
   border: 1px solid rgba(255, 255, 255, 0.12);
   color: #cbd5e1;
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 700;
   cursor: pointer;
   transition: all 160ms ease;
@@ -444,38 +694,35 @@
 .snaprb-side-panel {
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 16px;
 }
 
 .snaprb-side-card {
-  background: rgba(15, 20, 34, 0.78);
+  background: rgba(0, 0, 0, 0.35);
   border: 1.5px solid rgba(236, 72, 153, 0.3);
-  border-radius: 20px;
-  padding: 20px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
-  backdrop-filter: blur(16px);
+  border-radius: 18px;
+  padding: 16px;
 }
 
 .side-card-title {
-  margin: 0 0 14px;
-  font-size: 14px;
+  margin: 0 0 12px;
+  font-size: 13.5px;
   font-weight: 900;
   color: #ffffff;
-  letter-spacing: -0.01em;
 }
 
 .side-stories-list {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
 }
 
 .side-story-item {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 8px;
-  border-radius: 12px;
+  gap: 10px;
+  padding: 6px 8px;
+  border-radius: 10px;
   background: rgba(255, 255, 255, 0.03);
   cursor: pointer;
   transition: background 150ms ease;
@@ -486,13 +733,13 @@
 }
 
 .story-avatar-ring {
-  width: 38px;
-  height: 38px;
+  width: 34px;
+  height: 34px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #ec4899, #06b6d4);
+  background: linear-gradient(135deg, #facc15, #ec4899);
   display: grid;
   place-items: center;
-  font-size: 18px;
+  font-size: 16px;
   flex-shrink: 0;
 }
 
@@ -501,17 +748,17 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 1px;
 }
 
 .story-meta strong {
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 700;
   color: #ffffff;
 }
 
 .story-meta span {
-  font-size: 11.5px;
+  font-size: 11px;
   color: #94a3b8;
   white-space: nowrap;
   overflow: hidden;
@@ -519,18 +766,18 @@
 }
 
 .story-time {
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 600;
   color: #cbd5e1;
 }
 
 .snaprb-feature-list {
   margin: 0;
-  padding-left: 18px;
+  padding-left: 16px;
   display: flex;
   flex-direction: column;
   gap: 8px;
-  font-size: 12.5px;
+  font-size: 12px;
   color: #cbd5e1;
   line-height: 1.45;
 }
@@ -538,17 +785,17 @@
 /* Stories View Grid */
 .stories-reel-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-  gap: 20px;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 16px;
 }
 
 .story-reel-card {
-  border-radius: 20px;
-  padding: 24px;
+  border-radius: 18px;
+  padding: 20px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  min-height: 260px;
+  min-height: 240px;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
   cursor: pointer;
   transition: transform 180ms ease, box-shadow 180ms ease;
@@ -568,37 +815,33 @@
 .story-reel-user {
   display: flex;
   align-items: center;
-  gap: 10px;
-}
-
-.story-reel-avatar {
-  font-size: 22px;
+  gap: 8px;
 }
 
 .story-reel-user strong {
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 800;
   color: #ffffff;
 }
 
 .story-reel-filter {
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 800;
   background: rgba(0, 0, 0, 0.4);
-  padding: 3px 10px;
+  padding: 3px 8px;
   border-radius: 999px;
   color: #ffffff;
 }
 
 .story-reel-body {
-  margin: 20px 0;
+  margin: 16px 0;
 }
 
 .story-reel-text {
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 700;
   color: #ffffff;
-  line-height: 1.45;
+  line-height: 1.4;
   margin: 0;
 }
 
@@ -606,7 +849,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 700;
   color: #ffffff;
 }
@@ -615,9 +858,9 @@
   background: rgba(0, 0, 0, 0.45);
   border: 1px solid rgba(255, 255, 255, 0.3);
   color: #ffffff;
-  padding: 6px 14px;
-  border-radius: 10px;
-  font-size: 12px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  font-size: 11.5px;
   font-weight: 800;
   cursor: pointer;
   transition: all 150ms ease;
@@ -630,44 +873,43 @@
 
 /* Gallery View */
 .gallery-empty-card {
-  background: rgba(15, 20, 34, 0.78);
+  background: rgba(0, 0, 0, 0.35);
   border: 1.5px solid rgba(236, 72, 153, 0.35);
-  border-radius: 20px;
-  padding: 48px;
+  border-radius: 18px;
+  padding: 40px;
   text-align: center;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 14px;
-  backdrop-filter: blur(16px);
+  gap: 12px;
 }
 
 .empty-icon {
-  font-size: 48px;
+  font-size: 40px;
 }
 
 .gallery-empty-card h3 {
   margin: 0;
-  font-size: 20px;
+  font-size: 18px;
   font-weight: 900;
   color: #ffffff;
 }
 
 .gallery-empty-card p {
   margin: 0;
-  font-size: 14px;
+  font-size: 13.5px;
   color: #cbd5e1;
-  max-width: 420px;
+  max-width: 380px;
 }
 
 .gallery-start-btn {
-  margin-top: 10px;
-  background: linear-gradient(135deg, #ec4899 0%, #a855f7 100%);
+  margin-top: 8px;
+  background: linear-gradient(135deg, #facc15 0%, #ec4899 100%);
   color: #ffffff;
   border: none;
-  padding: 12px 28px;
-  border-radius: 12px;
-  font-size: 14px;
+  padding: 10px 24px;
+  border-radius: 10px;
+  font-size: 13px;
   font-weight: 800;
   cursor: pointer;
   box-shadow: 0 4px 20px rgba(236, 72, 153, 0.45);
@@ -676,25 +918,25 @@
 
 .gallery-snaps-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-  gap: 20px;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 16px;
 }
 
 .gallery-snap-card {
-  border-radius: 18px;
-  padding: 20px;
+  border-radius: 16px;
+  padding: 18px;
   border: 1.5px solid rgba(236, 72, 153, 0.4);
-  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.4);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
 }
 
 .snap-card-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 12px;
+  font-size: 11.5px;
   color: #cbd5e1;
   font-weight: 600;
 }
@@ -709,19 +951,62 @@
 
 .snap-card-content p {
   margin: 0;
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 700;
   color: #ffffff;
 }
 
-.snap-action-btn {
+.snap-image-preview-wrapper {
   width: 100%;
-  background: rgba(236, 72, 153, 0.18);
-  border: 1px solid rgba(236, 72, 153, 0.35);
+  height: 180px;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  background: #000;
+}
+
+.snap-captured-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.snap-download-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 14px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.2);
   color: #ffffff;
-  padding: 10px;
-  border-radius: 10px;
-  font-size: 13px;
+  font-size: 12px;
+  font-weight: 800;
+  text-decoration: none;
+  transition: all 160ms ease;
+}
+
+.snap-download-btn:hover {
+  background: rgba(250, 204, 21, 0.25);
+  border-color: #facc15;
+  color: #fef08a;
+}
+
+.snap-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.snap-action-btn {
+  flex: 1;
+  background: rgba(236, 72, 153, 0.2);
+  border: 1px solid rgba(236, 72, 153, 0.4);
+  color: #ffffff;
+  padding: 8px;
+  border-radius: 8px;
+  font-size: 12.5px;
   font-weight: 800;
   cursor: pointer;
   transition: all 160ms ease;

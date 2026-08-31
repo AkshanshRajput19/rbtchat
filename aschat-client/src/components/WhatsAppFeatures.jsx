@@ -1535,3 +1535,358 @@ export function WhatsAppChannelsModal({ open, onClose }) {
     </div>
   );
 }
+
+// ── 8. VERIFIED BADGE & TRUST MODAL ──────────────────────────────────────────
+export function WhatsAppVerifiedModal({ open, onClose, currentUser }) {
+  const [isVerified, setIsVerified] = useState(true);
+  const [tier, setTier] = useState("Enterprise Elite");
+
+  if (!open) return null;
+
+  return (
+    <div className="wa-modal-overlay" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="wa-modal-card">
+        <div className="wa-modal-header">
+          <div>
+            <h3>🛡️ RBT Verified &amp; Trust Center</h3>
+            <p>Identity checks, verified trust badges, and workspace integrity.</p>
+          </div>
+          <button type="button" className="wa-close-btn" onClick={onClose}>✕</button>
+        </div>
+
+        <div className="wa-modal-body" style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+          <div style={{ textAlign: "center", padding: "20px 10px", background: "rgba(236,72,153,0.1)", borderRadius: 16, border: "1.5px solid rgba(236,72,153,0.3)" }}>
+            <div style={{ fontSize: 42, marginBottom: 8 }}>✅</div>
+            <h4 style={{ margin: 0, fontSize: 18, color: "#fff" }}>Workspace Verified</h4>
+            <p style={{ margin: "6px 0 0", fontSize: 13, color: "#94a3b8" }}>
+              Account: <strong>{currentUser?.name || "Member"}</strong> • ID: <code>{currentUser?.tenantId || "default"}</code>
+            </p>
+            <span style={{ display: "inline-block", marginTop: 10, padding: "4px 12px", borderRadius: 999, background: "#10b981", color: "#fff", fontWeight: 800, fontSize: 11 }}>
+              ACTIVE VERIFICATION TIER: {tier}
+            </span>
+          </div>
+
+          <div className="wa-detail-list" style={{ display: "flex", flexDirection: "column", gap: 8, fontSize: 13, color: "#cbd5e1" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", padding: "8px 12px", background: "rgba(255,255,255,0.04)", borderRadius: 8 }}>
+              <span>Zero-Knowledge Encryption</span>
+              <strong style={{ color: "#10b981" }}>Enabled (ML-KEM Hybrid)</strong>
+            </div>
+            <div style={{ display: "flex", justifyContent: "space-between", padding: "8px 12px", background: "rgba(255,255,255,0.04)", borderRadius: 8 }}>
+              <span>Spam &amp; Threat Protection</span>
+              <strong style={{ color: "#10b981" }}>Active &amp; Monitored</strong>
+            </div>
+            <div style={{ display: "flex", justifyContent: "space-between", padding: "8px 12px", background: "rgba(255,255,255,0.04)", borderRadius: 8 }}>
+              <span>Public Verified Badge</span>
+              <strong style={{ color: "#ec4899" }}>Displayed on Profile</strong>
+            </div>
+          </div>
+
+          <div className="wa-modal-footer" style={{ margin: "10px -24px -20px" }}>
+            <button type="button" className="wa-btn-primary" onClick={onClose} style={{ width: "100%" }}>Done</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── 9. CATALOGUE MODAL ────────────────────────────────────────────────────────
+export function WhatsAppCatalogueModal({ open, onClose }) {
+  const [items, setItems] = useState(() => {
+    try {
+      const saved = localStorage.getItem("rbtchat_catalogue");
+      return saved ? JSON.parse(saved) : [
+        { id: "cat-1", name: "AI Consultation 1-on-1", price: "₹2,499", desc: "60-min deep dive with senior AI architect.", icon: "🧠" },
+        { id: "cat-2", name: "Custom PWA Setup & Domain", price: "₹4,999", desc: "Full white-label deployment on your custom domain.", icon: "📱" },
+      ];
+    } catch {
+      return [];
+    }
+  });
+  const [name, setName] = useState("");
+  const [price, setPrice] = useState("");
+  const [desc, setDesc] = useState("");
+  const [icon, setIcon] = useState("📦");
+
+  useEffect(() => {
+    try {
+      localStorage.setItem("rbtchat_catalogue", JSON.stringify(items));
+    } catch {}
+  }, [items]);
+
+  if (!open) return null;
+
+  const handleAddItem = (e) => {
+    e.preventDefault();
+    if (!name.trim() || !price.trim()) return;
+    const newItem = {
+      id: `cat-${Date.now()}`,
+      name: name.trim(),
+      price: price.trim(),
+      desc: desc.trim(),
+      icon,
+    };
+    setItems([newItem, ...items]);
+    setName("");
+    setPrice("");
+    setDesc("");
+  };
+
+  const handleDeleteItem = (id) => {
+    setItems(items.filter((i) => i.id !== id));
+  };
+
+  return (
+    <div className="wa-modal-overlay" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="wa-modal-card large">
+        <div className="wa-modal-header">
+          <div>
+            <h3>📦 Product &amp; Service Catalogue</h3>
+            <p>Showcase products and services for instant sharing in conversations.</p>
+          </div>
+          <button type="button" className="wa-close-btn" onClick={onClose}>✕</button>
+        </div>
+
+        <div className="wa-modal-body" style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+          <form onSubmit={handleAddItem} style={{ display: "grid", gridTemplateColumns: "70px 1fr 120px", gap: 10, alignItems: "flex-end" }}>
+            <div className="wa-form-group">
+              <label>Icon</label>
+              <select value={icon} onChange={(e) => setIcon(e.target.value)}>
+                <option>📦</option>
+                <option>🧠</option>
+                <option>📱</option>
+                <option>⚡</option>
+                <option>💼</option>
+              </select>
+            </div>
+            <div className="wa-form-group">
+              <label>Item Name *</label>
+              <input type="text" required placeholder="e.g. Pro Support Package" value={name} onChange={(e) => setName(e.target.value)} />
+            </div>
+            <div className="wa-form-group">
+              <label>Price *</label>
+              <input type="text" required placeholder="₹999" value={price} onChange={(e) => setPrice(e.target.value)} />
+            </div>
+            <div className="wa-form-group" style={{ gridColumn: "1 / -1" }}>
+              <input type="text" placeholder="Short description..." value={desc} onChange={(e) => setDesc(e.target.value)} />
+            </div>
+            <button type="submit" className="wa-btn-primary" style={{ gridColumn: "1 / -1" }}>+ Add to Catalogue</button>
+          </form>
+
+          <div style={{ display: "flex", flexDirection: "column", gap: 10, maxHeight: 260, overflowY: "auto" }}>
+            {items.map((item) => (
+              <div key={item.id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "12px", background: "rgba(255,255,255,0.04)", borderRadius: 12, border: "1px solid rgba(255,255,255,0.08)" }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+                  <span style={{ fontSize: 24 }}>{item.icon}</span>
+                  <div>
+                    <strong style={{ color: "#fff", fontSize: 14 }}>{item.name}</strong>
+                    <p style={{ margin: 0, fontSize: 12, color: "#94a3b8" }}>{item.desc}</p>
+                  </div>
+                </div>
+                <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+                  <strong style={{ color: "#ec4899", fontSize: 14 }}>{item.price}</strong>
+                  <button type="button" onClick={() => handleDeleteItem(item.id)} style={{ background: "none", border: "none", color: "#f87171", cursor: "pointer" }}>🗑️</button>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="wa-modal-footer" style={{ margin: "10px -24px -20px" }}>
+            <button type="button" className="wa-btn-secondary" onClick={onClose} style={{ width: "100%" }}>Close</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── 10. GREETING MESSAGES MODAL ──────────────────────────────────────────────
+export function WhatsAppGreetingModal({ open, onClose }) {
+  const [enabled, setEnabled] = useState(() => localStorage.getItem("rbt_greeting_enabled") !== "false");
+  const [greetingText, setGreetingText] = useState(() => localStorage.getItem("rbt_greeting_text") || "👋 Welcome to RBTChat! How can our team help you today?");
+  const [savedNotice, setSavedNotice] = useState("");
+
+  if (!open) return null;
+
+  const handleSave = (e) => {
+    e.preventDefault();
+    localStorage.setItem("rbt_greeting_enabled", String(enabled));
+    localStorage.setItem("rbt_greeting_text", greetingText);
+    setSavedNotice("✨ Greeting message settings saved successfully!");
+    setTimeout(() => {
+      setSavedNotice("");
+      onClose();
+    }, 1200);
+  };
+
+  return (
+    <div className="wa-modal-overlay" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="wa-modal-card">
+        <div className="wa-modal-header">
+          <div>
+            <h3>👋 Automated Greeting Messages</h3>
+            <p>Automatically greet customers when they message you for the first time.</p>
+          </div>
+          <button type="button" className="wa-close-btn" onClick={onClose}>✕</button>
+        </div>
+
+        <form onSubmit={handleSave} className="wa-modal-body" style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+          {savedNotice && <div style={{ color: "#10b981", fontSize: 13, fontWeight: 700 }}>{savedNotice}</div>}
+
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "12px", background: "rgba(255,255,255,0.04)", borderRadius: 12 }}>
+            <strong>Enable Welcome Greeting</strong>
+            <input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} style={{ width: 18, height: 18 }} />
+          </div>
+
+          <div className="wa-form-group">
+            <label>Greeting Text Template</label>
+            <textarea rows="4" value={greetingText} onChange={(e) => setGreetingText(e.target.value)} placeholder="Type your greeting message..." />
+          </div>
+
+          <div className="wa-modal-footer" style={{ margin: "10px -24px -20px" }}>
+            <button type="button" className="wa-btn-secondary" onClick={onClose}>Cancel</button>
+            <button type="submit" className="wa-btn-primary">Save Greeting</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+// ── 11. AWAY MESSAGES MODAL ──────────────────────────────────────────────────
+export function WhatsAppAwayModal({ open, onClose }) {
+  const [enabled, setEnabled] = useState(() => localStorage.getItem("rbt_away_enabled") !== "false");
+  const [awayText, setAwayText] = useState(() => localStorage.getItem("rbt_away_text") || "🌙 Thanks for reaching out! We are currently offline and will reply as soon as we return.");
+  const [savedNotice, setSavedNotice] = useState("");
+
+  if (!open) return null;
+
+  const handleSave = (e) => {
+    e.preventDefault();
+    localStorage.setItem("rbt_away_enabled", String(enabled));
+    localStorage.setItem("rbt_away_text", awayText);
+    setSavedNotice("✨ Away message saved successfully!");
+    setTimeout(() => {
+      setSavedNotice("");
+      onClose();
+    }, 1200);
+  };
+
+  return (
+    <div className="wa-modal-overlay" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="wa-modal-card">
+        <div className="wa-modal-header">
+          <div>
+            <h3>🌙 Away Messages</h3>
+            <p>Send an automated reply when you are outside working hours or away.</p>
+          </div>
+          <button type="button" className="wa-close-btn" onClick={onClose}>✕</button>
+        </div>
+
+        <form onSubmit={handleSave} className="wa-modal-body" style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+          {savedNotice && <div style={{ color: "#10b981", fontSize: 13, fontWeight: 700 }}>{savedNotice}</div>}
+
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "12px", background: "rgba(255,255,255,0.04)", borderRadius: 12 }}>
+            <strong>Enable Away Auto-Reply</strong>
+            <input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} style={{ width: 18, height: 18 }} />
+          </div>
+
+          <div className="wa-form-group">
+            <label>Away Message Text</label>
+            <textarea rows="4" value={awayText} onChange={(e) => setAwayText(e.target.value)} placeholder="Type your away message..." />
+          </div>
+
+          <div className="wa-modal-footer" style={{ margin: "10px -24px -20px" }}>
+            <button type="button" className="wa-btn-secondary" onClick={onClose}>Cancel</button>
+            <button type="submit" className="wa-btn-primary">Save Away Message</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+// ── 12. QUICK REPLIES MODAL ──────────────────────────────────────────────────
+export function WhatsAppQuickRepliesModal({ open, onClose }) {
+  const [replies, setReplies] = useState(() => {
+    try {
+      const saved = localStorage.getItem("rbt_quick_replies");
+      return saved ? JSON.parse(saved) : [
+        { id: "qr-1", shortcut: "/thanks", text: "Thank you for contacting RBTChat! Let us know if you have any questions." },
+        { id: "qr-2", shortcut: "/pricing", text: "Our pricing plans start at ₹399/mo for Starter and ₹699/mo for Pro." },
+        { id: "qr-3", shortcut: "/meet", text: "Here is our meeting link to connect live: https://meet.google.com/rbt-chat" },
+      ];
+    } catch {
+      return [];
+    }
+  });
+  const [shortcut, setShortcut] = useState("");
+  const [text, setText] = useState("");
+
+  useEffect(() => {
+    try {
+      localStorage.setItem("rbt_quick_replies", JSON.stringify(replies));
+    } catch {}
+  }, [replies]);
+
+  if (!open) return null;
+
+  const handleAdd = (e) => {
+    e.preventDefault();
+    if (!shortcut.trim() || !text.trim()) return;
+    const formattedShortcut = shortcut.startsWith("/") ? shortcut.trim() : `/${shortcut.trim()}`;
+    setReplies([{ id: `qr-${Date.now()}`, shortcut: formattedShortcut, text: text.trim() }, ...replies]);
+    setShortcut("");
+    setText("");
+  };
+
+  const handleDelete = (id) => {
+    setReplies(replies.filter((r) => r.id !== id));
+  };
+
+  return (
+    <div className="wa-modal-overlay" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="wa-modal-card large">
+        <div className="wa-modal-header">
+          <div>
+            <h3>⚡ Quick Replies</h3>
+            <p>Save reusable shortcuts to respond faster during high-volume customer chats.</p>
+          </div>
+          <button type="button" className="wa-close-btn" onClick={onClose}>✕</button>
+        </div>
+
+        <div className="wa-modal-body" style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+          <form onSubmit={handleAdd} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+            <div style={{ display: "grid", gridTemplateColumns: "140px 1fr", gap: 10 }}>
+              <div className="wa-form-group">
+                <label>Shortcut</label>
+                <input type="text" placeholder="/hello" value={shortcut} onChange={(e) => setShortcut(e.target.value)} required />
+              </div>
+              <div className="wa-form-group">
+                <label>Reply Message Text</label>
+                <input type="text" placeholder="Full message snippet..." value={text} onChange={(e) => setText(e.target.value)} required />
+              </div>
+            </div>
+            <button type="submit" className="wa-btn-primary">+ Add Quick Reply</button>
+          </form>
+
+          <div style={{ display: "flex", flexDirection: "column", gap: 8, maxHeight: 240, overflowY: "auto" }}>
+            {replies.map((r) => (
+              <div key={r.id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "10px 14px", background: "rgba(255,255,255,0.04)", borderRadius: 10 }}>
+                <div>
+                  <strong style={{ color: "#ec4899", fontFamily: "monospace", fontSize: 13 }}>{r.shortcut}</strong>
+                  <p style={{ margin: "2px 0 0", fontSize: 12.5, color: "#cbd5e1" }}>{r.text}</p>
+                </div>
+                <button type="button" onClick={() => handleDelete(r.id)} style={{ background: "none", border: "none", color: "#f87171", cursor: "pointer" }}>🗑️</button>
+              </div>
+            ))}
+          </div>
+
+          <div className="wa-modal-footer" style={{ margin: "10px -24px -20px" }}>
+            <button type="button" className="wa-btn-secondary" onClick={onClose} style={{ width: "100%" }}>Close</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

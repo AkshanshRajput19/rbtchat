@@ -1,6 +1,7 @@
 import {
   FaWhatsapp,
   FaInstagram,
+  FaFacebook,
   FaLinkedin,
   FaYoutube,
   FaXTwitter,
@@ -552,6 +553,7 @@ function PublicLanding({ onLogin, onRegister, theme, onThemeChange }) {
       </p>
 
       <div className="public-footer-social">
+        <a href="https://facebook.com" target="_blank" rel="noreferrer" title="Facebook" aria-label="Facebook"><FaFacebook /></a>
         <a href="#"><FaWhatsapp /></a>
         <a href="#"><FaInstagram /></a>
         <a href="#"><FaXTwitter /></a>
@@ -563,40 +565,40 @@ function PublicLanding({ onLogin, onRegister, theme, onThemeChange }) {
 
     <div className="public-footer-links">
       <h3>Product</h3>
-      <a href="#">Features</a>
-      <a href="#">Pricing</a>
-      <a href="#">Campaigns</a>
-      <a href="#">Automation</a>
-      <a href="#">Analytics</a>
+      <button type="button" className="footer-link-btn" onClick={() => scrollToSection("features")}>Features</button>
+      <button type="button" className="footer-link-btn" onClick={() => scrollToSection("pricing")}>Pricing</button>
+      <button type="button" className="footer-link-btn" onClick={() => scrollToSection("workflow")}>Workflow</button>
+      <button type="button" className="footer-link-btn" onClick={() => scrollToSection("features")}>Automation</button>
+      <button type="button" className="footer-link-btn" onClick={() => scrollToSection("reviews")}>Reviews</button>
     </div>
 
     <div className="public-footer-links">
       <h3>Company</h3>
-      <a href="#">About</a>
-      <a href="#">Blog</a>
-      <a href="#">Careers</a>
-      <a href="#">Partners</a>
-      <a href="#">Contact</a>
+      <button type="button" className="footer-link-btn" onClick={() => scrollToSection("features")}>About</button>
+      <button type="button" className="footer-link-btn" onClick={() => scrollToSection("reviews")}>Testimonials</button>
+      <button type="button" className="footer-link-btn" onClick={() => scrollToSection("security")}>Security</button>
+      <button type="button" className="footer-link-btn" onClick={onRegister}>Join Network</button>
+      <button type="button" className="footer-link-btn" onClick={onLogin}>Member Login</button>
     </div>
 
     <div className="public-footer-links">
       <h3>Support</h3>
-      <a href="#">Help Center</a>
-      <a href="#">Documentation</a>
-      <a href="#">Privacy Policy</a>
-      <a href="#">Terms & Conditions</a>
-      <a href="#">FAQs</a>
+      <button type="button" className="footer-link-btn" onClick={() => scrollToSection("faq")}>Help Center</button>
+      <button type="button" className="footer-link-btn" onClick={() => scrollToSection("security")}>Privacy Policy</button>
+      <button type="button" className="footer-link-btn" onClick={() => scrollToSection("security")}>Terms & Conditions</button>
+      <button type="button" className="footer-link-btn" onClick={() => scrollToSection("faq")}>FAQs</button>
+      <button type="button" className="footer-link-btn" onClick={onLogin}>Raise Ticket</button>
     </div>
 
-    <div className="public-footer-contact">
+    <div className="public-footer-contact" id="contact">
       <h3>Contact</h3>
       <div className="public-footer-contact-item">
         <FaEnvelope />
-        <span>akshanshrajput</span>
+        <span>support@rbtchat.com</span>
       </div>
       <div className="public-footer-contact-item">
         <FaPhone />
-        <span>+91 63XXXXXXXX</span>
+        <span>+91 (0) 800-RBT-CHAT</span>
       </div>
       <p className="public-footer-desc">
         Empowering businesses with AI-powered messaging,
@@ -610,9 +612,9 @@ function PublicLanding({ onLogin, onRegister, theme, onThemeChange }) {
       © {new Date().getFullYear()} REALBELL Campaign. All Rights Reserved.
     </p>
     <div className="public-footer-bottom-links">
-      <a href="#">Privacy</a>
-      <a href="#">Terms</a>
-      <a href="#">Cookies</a>
+      <button type="button" className="footer-link-btn" onClick={() => scrollToSection("security")}>Privacy</button>
+      <button type="button" className="footer-link-btn" onClick={() => scrollToSection("security")}>Terms</button>
+      <button type="button" className="footer-link-btn" onClick={() => scrollToSection("faq")}>Cookies</button>
     </div>
   </div>
 </footer>

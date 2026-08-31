@@ -1,8 +1,8 @@
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import "./EventsWorkshops.css";
 import { useToast } from "../context/ToastContext";
 
-const EVENTS_DATA = [
+const DEFAULT_EVENTS_DATA = [
   {
     id: "evt-ai-mastery",
     title: "Building Autonomous AI Workflows for Enterprise Messaging",
@@ -15,6 +15,7 @@ const EVENTS_DATA = [
     capacity: 500,
     category: "AI & Automation",
     badgeColor: "#a855f7",
+    meetingLink: "https://meet.google.com/rbt-ai-masterclass",
     description:
       "Learn how to integrate LLM agentic tool calls, auto-routing algorithms, and intelligent prompt cascading directly into your RBTChat workflows.",
     keyTakeaways: [
@@ -40,6 +41,7 @@ const EVENTS_DATA = [
     capacity: 300,
     category: "Security & Privacy",
     badgeColor: "#10b981",
+    meetingLink: "https://meet.google.com/rbt-sec-workshop",
     description:
       "Deep dive into elliptic curve key agreements, forward secrecy, client-side encryption key management, and zero-knowledge audits.",
     keyTakeaways: [
@@ -65,6 +67,7 @@ const EVENTS_DATA = [
     capacity: 600,
     category: "Architecture",
     badgeColor: "#ec4899",
+    meetingLink: "https://meet.google.com/rbt-pwa-scale",
     description:
       "Techniques for Service Worker cache management, IndexedDB local persistence, background WebSocket syncing, and low-latency message queueing.",
     keyTakeaways: [
@@ -90,6 +93,7 @@ const EVENTS_DATA = [
     capacity: 1000,
     category: "Product",
     badgeColor: "#f59e0b",
+    meetingLink: "https://meet.google.com/rbt-roadmap-keynote",
     description:
       "Exclusive sneak peek at upcoming features: real-time voice translation, custom webhook builders, multi-tenant sub-organizations, and stage live streams.",
     keyTakeaways: [
@@ -98,362 +102,746 @@ const EVENTS_DATA = [
       "Community voting on priority developer tools",
     ],
     agenda: [
-      { time: "5:00 PM", topic: "Vision & Year in Review" },
-      { time: "5:25 PM", topic: "Live Feature Demos & Sneak Peeks" },
-      { time: "5:45 PM", topic: "Community Open Floor" },
-    ],
-  },
-  {
-    id: "evt-business-growth",
-    title: "Customer Retention & Conversational Funnels Masterclass",
-    type: "Workshop",
-    date: "Sep 16, 2026",
-    time: "6:30 PM - 8:00 PM IST",
-    status: "Upcoming",
-    host: "Sarah Lin (VP of Growth)",
-    attendees: 195,
-    capacity: 350,
-    category: "Business & Growth",
-    badgeColor: "#6366f1",
-    description:
-      "How top SaaS and eCommerce businesses use RBTChat broadcast channels and interactive direct messages to boost conversion rates by 3.4x.",
-    keyTakeaways: [
-      "Designing high-engagement broadcast newsletters",
-      "Automated lead qualification in chat without feeling spammy",
-      "Tracking full-funnel customer lifetime value",
-    ],
-    agenda: [
-      { time: "6:30 PM", topic: "Data Analysis: Why Chat Outperforms Email" },
-      { time: "7:00 PM", topic: "Campaign Blueprint Case Studies" },
-      { time: "7:40 PM", topic: "Template Download & Strategy Review" },
+      { time: "5:00 PM", topic: "Executive Welcome & Vision" },
+      { time: "5:20 PM", topic: "Feature Reveals & Live Product Demos" },
+      { time: "5:45 PM", topic: "Community Questions & Live Polling" },
     ],
   },
 ];
 
-const CATEGORIES = ["All", "AI & Automation", "Security & Privacy", "Architecture", "Product", "Business & Growth"];
+const EVENT_TYPES = ["All", "Masterclass", "Hands-on Lab", "Tech Talk", "Keynote", "Workshop", "Live Webinar"];
+const EVENT_CATEGORIES = ["All", "AI & Automation", "Security & Privacy", "Architecture", "Product", "Fintech & Crypto"];
 
-const REGISTERED_EVENTS_KEY = "rbtchat_registered_events";
+const BADGE_COLORS = [
+  { name: "Purple", value: "#a855f7" },
+  { name: "Pink", value: "#ec4899" },
+  { name: "Emerald", value: "#10b981" },
+  { name: "Amber", value: "#f59e0b" },
+  { name: "Cyan", value: "#06b6d4" },
+  { name: "Blue", value: "#3b82f6" },
+];
 
-export default function EventsWorkshops({ currentUser, onNavigate }) {
-  const [selectedCategory, setSelectedCategory] = useState("All");
-  const [searchQuery, setSearchQuery] = useState("");
-  const [selectedEventModal, setSelectedEventModal] = useState(null);
-  const [registeredEvents, setRegisteredEvents] = useState(() => {
+const STORAGE_KEY_EVENTS = "rbtchat_events_workshops";
+const STORAGE_KEY_RSVP = "rbtchat_registered_events";
+
+export default function EventsWorkshops() {
+  const { showToast, confirm } = useToast();
+
+  // Persistent Events Data
+  const [events, setEvents] = useState(() => {
     try {
-      return JSON.parse(localStorage.getItem(REGISTERED_EVENTS_KEY)) || [];
-    } catch {
-      return [];
+      const saved = localStorage.getItem(STORAGE_KEY_EVENTS);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch (e) {
+      console.warn("Failed loading events:", e);
     }
+    return DEFAULT_EVENTS_DATA;
   });
 
-  const toast = useToast();
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY_EVENTS, JSON.stringify(events));
+    } catch (e) {
+      console.warn("Failed saving events:", e);
+    }
+  }, [events]);
 
-  const handleRegister = (event, e) => {
-    e?.stopPropagation();
-    const isRegistered = registeredEvents.includes(event.id);
+  // Registered RSVPs
+  const [registeredIds, setRegisteredIds] = useState(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY_RSVP);
+      if (saved) return new Set(JSON.parse(saved));
+    } catch (e) {
+      console.warn("Failed loading RSVP:", e);
+    }
+    return new Set();
+  });
 
-    if (isRegistered) {
-      const next = registeredEvents.filter((id) => id !== event.id);
-      setRegisteredEvents(next);
-      localStorage.setItem(REGISTERED_EVENTS_KEY, JSON.stringify(next));
-      toast.info(`You have cancelled registration for "${event.title}".`, "Registration Updated");
-    } else {
-      const next = [...registeredEvents, event.id];
-      setRegisteredEvents(next);
-      localStorage.setItem(REGISTERED_EVENTS_KEY, JSON.stringify(next));
-      toast.success(
-        `You're registered for "${event.title}"! Calendar invite and access pass saved.`,
-        "Registered Successfully"
-      );
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY_RSVP, JSON.stringify(Array.from(registeredIds)));
+    } catch (e) {
+      console.warn("Failed saving RSVP:", e);
+    }
+  }, [registeredIds]);
+
+  const [selectedType, setSelectedType] = useState("All");
+  const [selectedCategory, setSelectedCategory] = useState("All");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [viewTab, setViewTab] = useState("all"); // "all" | "registered"
+  const [selectedEvent, setSelectedEvent] = useState(null);
+
+  // CRUD Modal State
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingEvent, setEditingEvent] = useState(null);
+
+  // Form State
+  const [formData, setFormData] = useState({
+    title: "",
+    type: "Masterclass",
+    category: "AI & Automation",
+    date: "",
+    time: "",
+    host: "",
+    capacity: 500,
+    badgeColor: "#a855f7",
+    meetingLink: "",
+    description: "",
+    keyTakeaways: "",
+    agendaRaw: "",
+  });
+
+  const openCreateModal = () => {
+    setEditingEvent(null);
+    setFormData({
+      title: "",
+      type: "Masterclass",
+      category: "AI & Automation",
+      date: new Date().toLocaleDateString("en-US", { month: "short", day: "2-digit", year: "numeric" }),
+      time: "6:00 PM - 7:30 PM IST",
+      host: "RBTChat Specialist",
+      capacity: 500,
+      badgeColor: "#a855f7",
+      meetingLink: "https://meet.google.com/rbt-live-session",
+      description: "",
+      keyTakeaways: "Key concepts\nLive demo walkthrough\nInteractive Q&A",
+      agendaRaw: "6:00 PM | Introduction\n6:30 PM | Live Workshop\n7:15 PM | Q&A",
+    });
+    setIsModalOpen(true);
+  };
+
+  const openEditModal = (event, e) => {
+    e.stopPropagation();
+    setEditingEvent(event);
+    setFormData({
+      title: event.title || "",
+      type: event.type || "Masterclass",
+      category: event.category || "AI & Automation",
+      date: event.date || "",
+      time: event.time || "",
+      host: event.host || "",
+      capacity: event.capacity || 500,
+      badgeColor: event.badgeColor || "#a855f7",
+      meetingLink: event.meetingLink || "",
+      description: event.description || "",
+      keyTakeaways: Array.isArray(event.keyTakeaways) ? event.keyTakeaways.join("\n") : "",
+      agendaRaw: Array.isArray(event.agenda)
+        ? event.agenda.map((a) => `${a.time} | ${a.topic}`).join("\n")
+        : "",
+    });
+    setIsModalOpen(true);
+  };
+
+  const handleDeleteEvent = async (eventId, e) => {
+    e.stopPropagation();
+    const confirmed = await confirm({
+      title: "Delete Event / Workshop?",
+      message: "Are you sure you want to remove this event from the calendar?",
+      confirmLabel: "Delete Event",
+      danger: true,
+    });
+
+    if (confirmed) {
+      setEvents((prev) => prev.filter((ev) => ev.id !== eventId));
+      if (selectedEvent?.id === eventId) setSelectedEvent(null);
+      showToast?.("Event deleted successfully.", "success");
     }
   };
 
-  const filteredEvents = useMemo(() => {
-    return EVENTS_DATA.filter((evt) => {
-      const matchesCat = selectedCategory === "All" || evt.category === selectedCategory;
-      const q = searchQuery.toLowerCase().trim();
-      const matchesQuery =
-        !q ||
-        evt.title.toLowerCase().includes(q) ||
-        evt.description.toLowerCase().includes(q) ||
-        evt.host.toLowerCase().includes(q);
-      return matchesCat && matchesQuery;
-    });
-  }, [selectedCategory, searchQuery]);
+  const handleSaveEvent = (e) => {
+    e.preventDefault();
+    if (!formData.title.trim()) {
+      showToast?.("Please enter an event title.", "warning");
+      return;
+    }
 
-  const featuredEvent = EVENTS_DATA[0];
+    const takeawaysArray = formData.keyTakeaways
+      .split("\n")
+      .map((t) => t.trim())
+      .filter(Boolean);
+
+    const agendaArray = formData.agendaRaw
+      .split("\n")
+      .map((line) => {
+        const parts = line.split("|");
+        return {
+          time: parts[0]?.trim() || "TBA",
+          topic: parts[1]?.trim() || line.trim(),
+        };
+      })
+      .filter((a) => a.topic);
+
+    if (editingEvent) {
+      // Update existing
+      setEvents((prev) =>
+        prev.map((ev) =>
+          ev.id === editingEvent.id
+            ? {
+                ...ev,
+                title: formData.title,
+                type: formData.type,
+                category: formData.category,
+                date: formData.date,
+                time: formData.time,
+                host: formData.host,
+                capacity: Number(formData.capacity) || 500,
+                badgeColor: formData.badgeColor,
+                meetingLink: formData.meetingLink,
+                description: formData.description,
+                keyTakeaways: takeawaysArray.length > 0 ? takeawaysArray : ["Workshop Insights"],
+                agenda: agendaArray.length > 0 ? agendaArray : [{ time: "6:00 PM", topic: "Event Session" }],
+              }
+            : ev
+        )
+      );
+      showToast?.("Event updated successfully!", "success");
+    } else {
+      // Create new
+      const newEvent = {
+        id: `evt-${Date.now()}`,
+        title: formData.title,
+        type: formData.type,
+        category: formData.category,
+        date: formData.date || "Upcoming",
+        time: formData.time || "6:00 PM IST",
+        status: "Upcoming",
+        host: formData.host || "RBTChat Specialist",
+        attendees: 1,
+        capacity: Number(formData.capacity) || 500,
+        badgeColor: formData.badgeColor,
+        meetingLink: formData.meetingLink || "https://meet.google.com/rbt-live-session",
+        description: formData.description || "Live interactive session on RBTChat.",
+        keyTakeaways: takeawaysArray.length > 0 ? takeawaysArray : ["Key Takeaways & Best Practices"],
+        agenda: agendaArray.length > 0 ? agendaArray : [{ time: "6:00 PM", topic: "Introduction & Presentation" }],
+      };
+
+      setEvents((prev) => [newEvent, ...prev]);
+      showToast?.("New event created successfully!", "success");
+    }
+
+    setIsModalOpen(false);
+  };
+
+  // Toggle RSVP
+  const toggleRSVP = (eventId, e) => {
+    e?.stopPropagation();
+    const isReg = registeredIds.has(eventId);
+    const nextSet = new Set(registeredIds);
+
+    if (isReg) {
+      nextSet.delete(eventId);
+      setEvents((prev) =>
+        prev.map((ev) => (ev.id === eventId ? { ...ev, attendees: Math.max(0, ev.attendees - 1) } : ev))
+      );
+      showToast?.("Registration cancelled.", "info");
+    } else {
+      nextSet.add(eventId);
+      setEvents((prev) =>
+        prev.map((ev) => (ev.id === eventId ? { ...ev, attendees: ev.attendees + 1 } : ev))
+      );
+      showToast?.("🎉 Successfully registered for this event! A calendar reminder was added.", "success");
+    }
+
+    setRegisteredIds(nextSet);
+  };
+
+  // Filtered Events
+  const filteredEvents = useMemo(() => {
+    return events.filter((ev) => {
+      const matchType = selectedType === "All" || ev.type === selectedType;
+      const matchCategory = selectedCategory === "All" || ev.category === selectedCategory;
+      const matchTab = viewTab === "all" || (viewTab === "registered" && registeredIds.has(ev.id));
+      const matchSearch =
+        !searchQuery.trim() ||
+        ev.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        ev.host.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        ev.description.toLowerCase().includes(searchQuery.toLowerCase());
+
+      return matchType && matchCategory && matchTab && matchSearch;
+    });
+  }, [events, selectedType, selectedCategory, viewTab, registeredIds, searchQuery]);
 
   return (
     <div className="events-page">
-      {/* ── Hero Banner ─────────────────────────────────────── */}
+      {/* ── Hero Section ────────────────────────────────────────────── */}
       <section className="events-hero">
         <div className="events-hero-content">
-          <div className="events-pill-badge">
-            <span>📅 LIVE WEBINARS &amp; WORKSHOPS</span>
+          <div className="events-badge-pill">
+            <span>📅</span>
+            <span>Live Interactive Sessions</span>
           </div>
-
-          <h1 className="events-hero-title">Events &amp; Workshops</h1>
-          <p className="events-hero-desc">
-            Connect with system architects, AI researchers, and communication leaders. Join interactive live labs, technical deep dives, and product roadmaps.
+          <h1>Events, Workshops &amp; Masterclasses</h1>
+          <p>
+            Join live hands-on developer labs, product keynotes, and architectural
+            deep-dives hosted by industry engineers and AI specialists.
           </p>
-
-          <div className="events-search-wrap">
-            <svg
-              className="events-search-icon"
-              viewBox="0 0 24 24"
-              width="18"
-              height="18"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <circle cx="11" cy="11" r="8" />
-              <line x1="21" y1="21" x2="16.65" y2="16.65" />
-            </svg>
-            <input
-              type="text"
-              className="events-search-input"
-              placeholder="Search by topic, speaker, or technology..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-            />
-            {searchQuery && (
-              <button
-                type="button"
-                className="events-search-clear"
-                onClick={() => setSearchQuery("")}
-              >
-                ✕
-              </button>
-            )}
-          </div>
         </div>
 
-        <div className="events-stats-card">
-          <div className="events-stat-box">
-            <span className="events-stat-val">5+</span>
-            <span className="events-stat-label">Upcoming Workshops</span>
-          </div>
-          <div className="events-stat-divider" />
-          <div className="events-stat-box">
-            <span className="events-stat-val">1,800+</span>
-            <span className="events-stat-label">Community RSVPs</span>
-          </div>
-          <div className="events-stat-divider" />
-          <div className="events-stat-box">
-            <span className="events-stat-val">{registeredEvents.length}</span>
-            <span className="events-stat-label">Your Active Passes</span>
-          </div>
-        </div>
-      </section>
-
-      {/* ── Featured Event Spotlight ────────────────────────── */}
-      {!searchQuery && selectedCategory === "All" && featuredEvent && (
-        <section
-          className="events-spotlight"
-          onClick={() => setSelectedEventModal(featuredEvent)}
-        >
-          <div className="events-spotlight-tag">
-            <span>🔥 NEXT UPCOMING WORKSHOP</span>
-            <span className="events-spotlight-date">{featuredEvent.date}</span>
-          </div>
-
-          <h2 className="events-spotlight-title">{featuredEvent.title}</h2>
-          <p className="events-spotlight-desc">{featuredEvent.description}</p>
-
-          <div className="events-spotlight-footer">
-            <div className="events-host-chip">
-              <div className="events-host-avatar">EV</div>
-              <div>
-                <strong>{featuredEvent.host}</strong>
-                <span>{featuredEvent.time}</span>
-              </div>
-            </div>
-
-            <div className="events-spotlight-actions">
-              <span className="events-spots-left">
-                {featuredEvent.capacity - featuredEvent.attendees} spots remaining
-              </span>
-              <button
-                type="button"
-                className={`events-register-btn ${registeredEvents.includes(featuredEvent.id) ? "registered" : ""}`}
-                onClick={(e) => handleRegister(featuredEvent, e)}
-              >
-                {registeredEvents.includes(featuredEvent.id) ? "✓ Pass Active (Registered)" : "Reserve Free Pass"}
-              </button>
-            </div>
-          </div>
-        </section>
-      )}
-
-      {/* ── Category Filters ────────────────────────────────── */}
-      <section className="events-categories">
-        {CATEGORIES.map((cat) => (
+        <div className="events-hero-actions">
           <button
-            key={cat}
             type="button"
-            className={`events-cat-btn ${selectedCategory === cat ? "active" : ""}`}
-            onClick={() => setSelectedCategory(cat)}
+            className="events-create-btn"
+            onClick={openCreateModal}
           >
-            {cat}
+            <span>+ Create Event / Workshop</span>
           </button>
-        ))}
+        </div>
       </section>
 
-      {/* ── Events Grid ─────────────────────────────────────── */}
-      <section className="events-grid-section">
-        <div className="events-grid-header">
-          <h3>
-            Scheduled Events &amp; Labs
-            <span className="events-count">({filteredEvents.length})</span>
-          </h3>
+      {/* ── View Tabs & Filters ─────────────────────────────────────── */}
+      <section className="events-controls">
+        <div className="events-view-tabs">
+          <button
+            type="button"
+            className={`events-view-tab ${viewTab === "all" ? "active" : ""}`}
+            onClick={() => setViewTab("all")}
+          >
+            🌟 All Events ({events.length})
+          </button>
+          <button
+            type="button"
+            className={`events-view-tab ${viewTab === "registered" ? "active" : ""}`}
+            onClick={() => setViewTab("registered")}
+          >
+            🎟️ My Registered Events ({registeredIds.size})
+          </button>
         </div>
 
+        <div className="events-search-bar">
+          <span className="events-search-icon">🔍</span>
+          <input
+            type="text"
+            placeholder="Search events by title, speaker, or topics..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+          />
+          {searchQuery && (
+            <button
+              type="button"
+              className="events-clear-search"
+              onClick={() => setSearchQuery("")}
+            >
+              ✕
+            </button>
+          )}
+        </div>
+
+        <div className="events-filters-row">
+          <div className="events-type-pills">
+            {EVENT_TYPES.map((type) => (
+              <button
+                key={type}
+                type="button"
+                className={`events-filter-pill ${selectedType === type ? "active" : ""}`}
+                onClick={() => setSelectedType(type)}
+              >
+                {type}
+              </button>
+            ))}
+          </div>
+
+          <div className="events-category-selector">
+            <label>Category:</label>
+            <select
+              value={selectedCategory}
+              onChange={(e) => setSelectedCategory(e.target.value)}
+            >
+              {EVENT_CATEGORIES.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+      </section>
+
+      {/* ── Events Grid ─────────────────────────────────────────────── */}
+      <section className="events-grid-section">
         {filteredEvents.length === 0 ? (
-          <div className="events-empty">
-            <div className="events-empty-icon">📅</div>
-            <h4>No events found</h4>
-            <p>Try searching for a different keyword or select another category.</p>
+          <div className="events-empty-state">
+            <div className="empty-icon">📅</div>
+            <h3>No Events Found</h3>
+            <p>
+              {viewTab === "registered"
+                ? "You haven't registered for any events yet. Check out upcoming sessions and reserve your seat!"
+                : "Try adjusting your search query, event type, or category filter."}
+            </p>
+            <button
+              type="button"
+              className="events-reset-btn"
+              onClick={() => {
+                setSelectedType("All");
+                setSelectedCategory("All");
+                setViewTab("all");
+                setSearchQuery("");
+              }}
+            >
+              Show All Events
+            </button>
           </div>
         ) : (
-          <div className="events-grid">
-            {filteredEvents.map((evt) => {
-              const isRegistered = registeredEvents.includes(evt.id);
+          <div className="events-cards-grid">
+            {filteredEvents.map((ev) => {
+              const isRegistered = registeredIds.has(ev.id);
+              const seatsLeft = Math.max(0, ev.capacity - ev.attendees);
 
               return (
-                <div
-                  key={evt.id}
-                  className={`event-card ${isRegistered ? "is-registered" : ""}`}
-                  onClick={() => setSelectedEventModal(evt)}
+                <article
+                  key={ev.id}
+                  className={`event-card ${isRegistered ? "registered" : ""}`}
+                  onClick={() => setSelectedEvent(ev)}
                 >
                   <div className="event-card-header">
-                    <span className="event-type-badge">{evt.type}</span>
-                    <span className="event-cat-badge">{evt.category}</span>
+                    <span
+                      className="event-type-badge"
+                      style={{ backgroundColor: `${ev.badgeColor}22`, color: ev.badgeColor, borderColor: `${ev.badgeColor}55` }}
+                    >
+                      {ev.type}
+                    </span>
+
+                    <div className="event-crud-actions">
+                      <button
+                        type="button"
+                        className="event-action-btn edit-btn"
+                        onClick={(e) => openEditModal(ev, e)}
+                        title="Edit Event"
+                      >
+                        ✏️
+                      </button>
+                      <button
+                        type="button"
+                        className="event-action-btn delete-btn"
+                        onClick={(e) => handleDeleteEvent(ev.id, e)}
+                        title="Delete Event"
+                      >
+                        🗑️
+                      </button>
+                    </div>
                   </div>
 
-                  <h4 className="event-card-title">{evt.title}</h4>
-                  <p className="event-card-desc">{evt.description}</p>
+                  <h3 className="event-card-title">{ev.title}</h3>
+                  <p className="event-card-desc">{ev.description}</p>
 
-                  <div className="event-card-time-row">
-                    <div className="event-time-item">
-                      <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2">
-                        <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
-                        <line x1="16" y1="2" x2="16" y2="6" />
-                        <line x1="8" y1="2" x2="8" y2="6" />
-                        <line x1="3" y1="10" x2="21" y2="10" />
-                      </svg>
-                      <span>{evt.date}</span>
+                  <div className="event-card-meta">
+                    <div className="meta-item">
+                      <span className="meta-icon">📅</span>
+                      <strong>{ev.date}</strong>
                     </div>
-                    <div className="event-time-item">
-                      <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2">
-                        <circle cx="12" cy="12" r="10" />
-                        <polyline points="12 6 12 12 16 14" />
-                      </svg>
-                      <span>{evt.time}</span>
+                    <div className="meta-item">
+                      <span className="meta-icon">⏰</span>
+                      <span>{ev.time}</span>
+                    </div>
+                    <div className="meta-item">
+                      <span className="meta-icon">🎙️</span>
+                      <span>{ev.host}</span>
                     </div>
                   </div>
 
                   <div className="event-card-footer">
-                    <div className="event-attendees">
-                      <span className="event-attendees-num">👥 {evt.attendees} Attending</span>
+                    <div className="attendee-counter">
+                      <span className="attendee-dot" />
+                      <span>
+                        <strong>{ev.attendees}</strong> / {ev.capacity} registered
+                      </span>
                     </div>
 
                     <button
                       type="button"
-                      className={`event-action-btn ${isRegistered ? "registered" : ""}`}
-                      onClick={(e) => handleRegister(evt, e)}
+                      className={`event-rsvp-btn ${isRegistered ? "is-registered" : ""}`}
+                      onClick={(e) => toggleRSVP(ev.id, e)}
                     >
-                      {isRegistered ? "✓ Pass Active" : "Register"}
+                      {isRegistered ? "✓ Registered" : "RSVP Now →"}
                     </button>
                   </div>
-                </div>
+                </article>
               );
             })}
           </div>
         )}
       </section>
 
-      {/* ── Event Details Modal ─────────────────────────────── */}
-      {selectedEventModal && (
-        <div className="events-modal-backdrop" onClick={() => setSelectedEventModal(null)}>
+      {/* ── Event Details Modal ─────────────────────────────────────── */}
+      {selectedEvent && (
+        <div
+          className="events-modal-backdrop"
+          onClick={() => setSelectedEvent(null)}
+        >
           <div
-            className="events-modal-dialog"
+            className="events-details-modal"
             onClick={(e) => e.stopPropagation()}
-            role="dialog"
-            aria-modal="true"
           >
-            <div className="events-modal-header">
-              <div className="events-modal-badges">
-                <span className="event-type-badge">{selectedEventModal.type}</span>
-                <span className="event-cat-badge">{selectedEventModal.category}</span>
+            <div className="details-modal-header">
+              <div>
+                <span
+                  className="event-type-badge"
+                  style={{ backgroundColor: `${selectedEvent.badgeColor}22`, color: selectedEvent.badgeColor }}
+                >
+                  {selectedEvent.type} • {selectedEvent.category}
+                </span>
+                <h2>{selectedEvent.title}</h2>
               </div>
               <button
                 type="button"
-                className="events-modal-close"
-                onClick={() => setSelectedEventModal(null)}
+                className="details-close-btn"
+                onClick={() => setSelectedEvent(null)}
               >
                 ✕
               </button>
             </div>
 
-            <div className="events-modal-body">
-              <h2 className="events-modal-title">{selectedEventModal.title}</h2>
-              <p className="events-modal-desc">{selectedEventModal.description}</p>
-
-              <div className="events-modal-schedule">
-                <div className="events-schedule-chip">
-                  <span>📅 Date</span>
-                  <strong>{selectedEventModal.date}</strong>
-                </div>
-                <div className="events-schedule-chip">
-                  <span>⏰ Time</span>
-                  <strong>{selectedEventModal.time}</strong>
-                </div>
-                <div className="events-schedule-chip">
-                  <span>🎙️ Speaker</span>
-                  <strong>{selectedEventModal.host}</strong>
-                </div>
+            <div className="details-modal-body">
+              <div className="details-meta-bar">
+                <div>📅 <strong>Date:</strong> {selectedEvent.date}</div>
+                <div>⏰ <strong>Time:</strong> {selectedEvent.time}</div>
+                <div>🎙️ <strong>Speaker:</strong> {selectedEvent.host}</div>
+                <div>👥 <strong>Seats:</strong> {selectedEvent.attendees}/{selectedEvent.capacity}</div>
               </div>
 
-              {selectedEventModal.keyTakeaways && (
-                <div className="events-takeaways">
-                  <h4>🎯 What You Will Learn</h4>
-                  <ul>
-                    {selectedEventModal.keyTakeaways.map((item, i) => (
-                      <li key={i}>{item}</li>
+              <div className="details-section">
+                <h3>About This Session</h3>
+                <p>{selectedEvent.description}</p>
+              </div>
+
+              {selectedEvent.keyTakeaways && selectedEvent.keyTakeaways.length > 0 && (
+                <div className="details-section">
+                  <h3>🎯 Key Takeaways</h3>
+                  <ul className="details-takeaways-list">
+                    {selectedEvent.keyTakeaways.map((item, idx) => (
+                      <li key={idx}>✓ {item}</li>
                     ))}
                   </ul>
                 </div>
               )}
 
-              {selectedEventModal.agenda && (
-                <div className="events-agenda">
-                  <h4>📋 Workshop Agenda</h4>
-                  <div className="events-agenda-list">
-                    {selectedEventModal.agenda.map((ag, i) => (
-                      <div key={i} className="events-agenda-item">
-                        <span className="events-agenda-time">{ag.time}</span>
-                        <span className="events-agenda-topic">{ag.topic}</span>
+              {selectedEvent.agenda && selectedEvent.agenda.length > 0 && (
+                <div className="details-section">
+                  <h3>⏱️ Session Agenda</h3>
+                  <div className="details-agenda-list">
+                    {selectedEvent.agenda.map((ag, idx) => (
+                      <div key={idx} className="agenda-row">
+                        <span className="agenda-time">{ag.time}</span>
+                        <span className="agenda-topic">{ag.topic}</span>
                       </div>
                     ))}
                   </div>
                 </div>
               )}
+
+              {selectedEvent.meetingLink && (
+                <div className="details-meeting-box">
+                  <strong>🔗 Access Link:</strong>
+                  <a
+                    href={selectedEvent.meetingLink}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    {selectedEvent.meetingLink}
+                  </a>
+                </div>
+              )}
             </div>
 
-            <div className="events-modal-footer">
+            <div className="details-modal-footer">
               <button
                 type="button"
-                className={`events-modal-rsvp-btn ${registeredEvents.includes(selectedEventModal.id) ? "registered" : ""}`}
-                onClick={(e) => handleRegister(selectedEventModal, e)}
+                className="details-close-flat-btn"
+                onClick={() => setSelectedEvent(null)}
               >
-                {registeredEvents.includes(selectedEventModal.id)
-                  ? "✓ Cancel Registration"
-                  : "🎟️ Reserve Your Free Access Pass"}
+                Close
+              </button>
+              <button
+                type="button"
+                className={`details-rsvp-btn ${registeredIds.has(selectedEvent.id) ? "is-registered" : ""}`}
+                onClick={(e) => toggleRSVP(selectedEvent.id, e)}
+              >
+                {registeredIds.has(selectedEvent.id) ? "✓ Cancel Registration" : "🎟️ Confirm RSVP & Seat"}
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── Create / Edit Event Modal ──────────────────────────────── */}
+      {isModalOpen && (
+        <div
+          className="events-modal-backdrop"
+          onClick={() => setIsModalOpen(false)}
+        >
+          <div
+            className="events-crud-modal"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="details-modal-header">
+              <h2>{editingEvent ? "Edit Event / Workshop" : "Create New Event / Workshop"}</h2>
+              <button
+                type="button"
+                className="details-close-btn"
+                onClick={() => setIsModalOpen(false)}
+              >
+                ✕
+              </button>
+            </div>
+
+            <form className="events-crud-form" onSubmit={handleSaveEvent}>
+              <div className="form-group">
+                <label>Event Title *</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g., Deep Learning with RBTChat Bots"
+                  value={formData.title}
+                  onChange={(e) => setFormData({ ...formData, title: e.target.value })}
+                />
+              </div>
+
+              <div className="form-row-2">
+                <div className="form-group">
+                  <label>Session Type</label>
+                  <select
+                    value={formData.type}
+                    onChange={(e) => setFormData({ ...formData, type: e.target.value })}
+                  >
+                    {EVENT_TYPES.filter((t) => t !== "All").map((t) => (
+                      <option key={t} value={t}>
+                        {t}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="form-group">
+                  <label>Category</label>
+                  <select
+                    value={formData.category}
+                    onChange={(e) => setFormData({ ...formData, category: e.target.value })}
+                  >
+                    {EVENT_CATEGORIES.filter((c) => c !== "All").map((c) => (
+                      <option key={c} value={c}>
+                        {c}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="form-row-2">
+                <div className="form-group">
+                  <label>Date</label>
+                  <input
+                    type="text"
+                    placeholder="e.g., Sep 15, 2026"
+                    value={formData.date}
+                    onChange={(e) => setFormData({ ...formData, date: e.target.value })}
+                  />
+                </div>
+
+                <div className="form-group">
+                  <label>Time &amp; Timezone</label>
+                  <input
+                    type="text"
+                    placeholder="e.g., 6:00 PM - 7:30 PM IST"
+                    value={formData.time}
+                    onChange={(e) => setFormData({ ...formData, time: e.target.value })}
+                  />
+                </div>
+              </div>
+
+              <div className="form-row-2">
+                <div className="form-group">
+                  <label>Host / Speaker Name</label>
+                  <input
+                    type="text"
+                    placeholder="e.g., Dr. Elena Vance & AI Team"
+                    value={formData.host}
+                    onChange={(e) => setFormData({ ...formData, host: e.target.value })}
+                  />
+                </div>
+
+                <div className="form-group">
+                  <label>Max Seat Capacity</label>
+                  <input
+                    type="number"
+                    min="10"
+                    max="10000"
+                    value={formData.capacity}
+                    onChange={(e) => setFormData({ ...formData, capacity: e.target.value })}
+                  />
+                </div>
+              </div>
+
+              <div className="form-group">
+                <label>Meeting / Join Link</label>
+                <input
+                  type="url"
+                  placeholder="e.g., https://meet.google.com/xyz-abcd-efg"
+                  value={formData.meetingLink}
+                  onChange={(e) => setFormData({ ...formData, meetingLink: e.target.value })}
+                />
+              </div>
+
+              <div className="form-group">
+                <label>Description</label>
+                <textarea
+                  rows="3"
+                  placeholder="Overview of the workshop, syllabus, and target audience..."
+                  value={formData.description}
+                  onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                />
+              </div>
+
+              <div className="form-group">
+                <label>Key Takeaways (One per line)</label>
+                <textarea
+                  rows="3"
+                  placeholder="Zero-latency streaming\nCustom webhooks\nBot prompt engineering"
+                  value={formData.keyTakeaways}
+                  onChange={(e) => setFormData({ ...formData, keyTakeaways: e.target.value })}
+                />
+              </div>
+
+              <div className="form-group">
+                <label>Agenda (Format: Time | Topic)</label>
+                <textarea
+                  rows="3"
+                  placeholder="6:00 PM | Welcome\n6:30 PM | Live Demo\n7:15 PM | Q&A"
+                  value={formData.agendaRaw}
+                  onChange={(e) => setFormData({ ...formData, agendaRaw: e.target.value })}
+                />
+              </div>
+
+              <div className="form-group">
+                <label>Theme Badge Color</label>
+                <div className="badge-color-picker">
+                  {BADGE_COLORS.map((b) => (
+                    <button
+                      key={b.name}
+                      type="button"
+                      className={`color-btn ${formData.badgeColor === b.value ? "selected" : ""}`}
+                      style={{ background: b.value }}
+                      onClick={() => setFormData({ ...formData, badgeColor: b.value })}
+                      title={b.name}
+                    />
+                  ))}
+                </div>
+              </div>
+
+              <div className="form-actions-row">
+                <button
+                  type="button"
+                  className="form-cancel-btn"
+                  onClick={() => setIsModalOpen(false)}
+                >
+                  Cancel
+                </button>
+                <button type="submit" className="form-submit-btn">
+                  {editingEvent ? "💾 Save Event" : "🚀 Create Event"}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

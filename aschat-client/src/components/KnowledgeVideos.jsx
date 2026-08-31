@@ -2,8 +2,8 @@ import React, { useState, useMemo, useEffect } from "react";
 import "./KnowledgeVideos.css";
 import { useToast } from "../context/ToastContext";
 
-// ─── Curated Knowledgeable Videos Data ───────────────────────────────────────
-const KNOWLEDGE_VIDEOS = [
+// ─── Default Curated Knowledgeable Videos Data ─────────────────────────────────
+const DEFAULT_KNOWLEDGE_VIDEOS = [
   {
     id: "vid-getting-started",
     title: "Getting Started with RBTChat: Full Workspace Tour",
@@ -101,95 +101,49 @@ const KNOWLEDGE_VIDEOS = [
     ],
   },
   {
-    id: "vid-pwa-standalone",
-    title: "Installing RBTChat as a Standalone PWA Desktop & Mobile App",
-    category: "App Install",
-    duration: "3:40",
+    id: "vid-pwa-offline",
+    title: "PWA Offline Mode, Desktop Installation & Push Notifications",
+    category: "PWA & Mobile",
+    duration: "4:10",
     level: "Beginner",
     author: "Client Platform",
+    views: "3.5k",
+    date: "Aug 2026",
+    summary:
+      "Maximize productivity by installing RBTChat as a Progressive Web App (PWA). Includes offline cache syncing and native push notification setup.",
+    tags: ["PWA", "Offline Sync", "Notifications"],
+    videoUrl: "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?autoplay=1",
+    posterGradient: "linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #334155 100%)",
+    chapters: [
+      { time: "0:00", title: "Installing RBTChat on Desktop & Mobile" },
+      { time: "1:20", title: "Enabling System Push Notifications" },
+      { time: "2:45", title: "How Offline Background Sync Works" },
+    ],
+    tips: [
+      "Keep notifications enabled to receive real-time mentions even when your browser tab is closed.",
+    ],
+  },
+  {
+    id: "vid-fintech-crypto",
+    title: "Fintech Messaging & Cryptographic Token Transfers",
+    category: "Fintech & Crypto",
+    duration: "8:00",
+    level: "Advanced",
+    author: "Fintech Integrations",
     views: "4.1k",
     date: "Aug 2026",
     summary:
-      "How to install RBTChat on Windows, macOS, Android, and iOS as a standalone native-like app with offline support and background push notifications.",
-    tags: ["PWA", "Mobile App", "Desktop App"],
+      "Explore peer-to-peer crypto transactions, multi-currency wallets, and instant transaction receipts built into encrypted chat streams.",
+    tags: ["Crypto", "Bitcoin", "Rupee Transfers", "Fintech"],
     videoUrl: "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?autoplay=1",
-    posterGradient: "linear-gradient(135deg, #1e293b 0%, #334155 50%, #475569 100%)",
+    posterGradient: "linear-gradient(135deg, #3b0764 0%, #581c87 50%, #7e22ce 100%)",
     chapters: [
-      { time: "0:00", title: "1-Click Chrome/Edge Installation" },
-      { time: "1:20", title: "Installing on iOS Safari via Share Sheet" },
-      { time: "2:30", title: "Enabling System Push Notifications" },
+      { time: "0:00", title: "Linking Wallets & Supported Currencies" },
+      { time: "2:30", title: "In-Chat Transaction Verification" },
+      { time: "5:15", title: "Receipt Archiving & Ledger Export" },
     ],
     tips: [
-      "Standalone PWAs run in their own dedicated window and launch faster than standard browser tabs.",
-    ],
-  },
-  {
-    id: "vid-analytics-dashboard",
-    title: "Understanding Real-Time Business Analytics & Metrics",
-    category: "Analytics & Growth",
-    duration: "8:10",
-    level: "Advanced",
-    author: "Data Analytics",
-    views: "1.7k",
-    date: "Aug 2026",
-    summary:
-      "Unlock insights from your live workspace metrics: peak active messaging hours, user growth trends, conversion funnels, and revenue forecasting.",
-    tags: ["Analytics", "Business Metrics", "Insights"],
-    videoUrl: "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?autoplay=1",
-    posterGradient: "linear-gradient(135deg, #134e4a 0%, #115e59 50%, #0f766e 100%)",
-    chapters: [
-      { time: "0:00", title: "Metrics Overview & Date Filtering" },
-      { time: "2:40", title: "Peak Activity Hours Heatmap" },
-      { time: "5:10", title: "Funnel Analysis & Revenue Forecasts" },
-    ],
-    tips: [
-      "Filter by timeframe (7D, 30D, 90D) to spot shifts in customer messaging volume.",
-    ],
-  },
-  {
-    id: "vid-voice-video-calling",
-    title: "HD Voice & Video Calls with Screen Sharing",
-    category: "Getting Started",
-    duration: "4:30",
-    level: "Beginner",
-    author: "Media Engineering",
-    views: "2.1k",
-    date: "Aug 2026",
-    summary:
-      "How to initiate ultra-low latency 1-on-1 audio and video calls, switch cameras, toggle mute, and share screens during collaborative reviews.",
-    tags: ["Calling", "Video", "Screen Share"],
-    videoUrl: "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?autoplay=1",
-    posterGradient: "linear-gradient(135deg, #581c87 0%, #6b21a8 50%, #7e22ce 100%)",
-    chapters: [
-      { time: "0:00", title: "Initiating Voice & Video Calls" },
-      { time: "1:40", title: "Camera & Microphone Settings" },
-      { time: "3:00", title: "Screen Sharing & Presentation Mode" },
-    ],
-    tips: [
-      "Check Video & Voice settings under Settings to select your preferred high-definition webcam.",
-    ],
-  },
-  {
-    id: "vid-custom-branding",
-    title: "Multi-Tenant Branding & Custom Domain Setup",
-    category: "Analytics & Growth",
-    duration: "6:15",
-    level: "Intermediate",
-    author: "Enterprise Ops",
-    views: "1.5k",
-    date: "Aug 2026",
-    summary:
-      "Customize app logos, workspace names, hero banners, and connect your own custom domain for a unified brand experience.",
-    tags: ["Custom Domain", "White Label", "Branding"],
-    videoUrl: "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?autoplay=1",
-    posterGradient: "linear-gradient(135deg, #831843 0%, #9d174d 50%, #be185d 100%)",
-    chapters: [
-      { time: "0:00", title: "Customizing Logo & App Name" },
-      { time: "2:15", title: "DNS CNAME Configuration" },
-      { time: "4:30", title: "SSL Certificate Validation" },
-    ],
-    tips: [
-      "Changes to branding update live instantly across landing pages, app headers, and PWA manifests.",
+      "Set daily transaction limits in Security Settings to protect your assets.",
     ],
   },
 ];
@@ -200,444 +154,600 @@ const CATEGORIES = [
   "AI & Automation",
   "Security & Privacy",
   "Groups & Channels",
-  "App Install",
-  "Analytics & Growth",
+  "PWA & Mobile",
+  "Fintech & Crypto",
 ];
 
-const WATCHLIST_STORAGE_KEY = "rbtchat_watched_videos";
-const BOOKMARK_STORAGE_KEY = "rbtchat_saved_videos";
+const GRADIENT_PRESETS = [
+  { name: "Neon Purple", value: "linear-gradient(135deg, #1e1b4b 0%, #312e81 50%, #4338ca 100%)" },
+  { name: "Magenta Glow", value: "linear-gradient(135deg, #4a044e 0%, #701a75 50%, #a21caf 100%)" },
+  { name: "Emerald Cyber", value: "linear-gradient(135deg, #064e3b 0%, #065f46 50%, #047857 100%)" },
+  { name: "Solar Amber", value: "linear-gradient(135deg, #7c2d12 0%, #9a3412 50%, #c2410c 100%)" },
+  { name: "Midnight Navy", value: "linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #334155 100%)" },
+  { name: "Electric Violet", value: "linear-gradient(135deg, #3b0764 0%, #581c87 50%, #7e22ce 100%)" },
+];
 
-export default function KnowledgeVideos({ currentUser, onOpenChats, onNavigate }) {
+const STORAGE_KEY = "rbtchat_knowledge_videos";
+
+// Normalize video link to standard embed URL
+function normalizeVideoUrl(url) {
+  if (!url) return "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?autoplay=1";
+  if (url.includes("youtube.com/watch?v=")) {
+    const videoId = url.split("v=")[1]?.split("&")[0];
+    return `https://www.youtube-nocookie.com/embed/${videoId}?autoplay=1`;
+  }
+  if (url.includes("youtu.be/")) {
+    const videoId = url.split("youtu.be/")[1]?.split("?")[0];
+    return `https://www.youtube-nocookie.com/embed/${videoId}?autoplay=1`;
+  }
+  return url;
+}
+
+export default function KnowledgeVideos() {
+  const { showToast, confirm } = useToast();
+
+  // Persistent State for Videos CRUD
+  const [videos, setVideos] = useState(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch (e) {
+      console.warn("Failed loading videos:", e);
+    }
+    return DEFAULT_KNOWLEDGE_VIDEOS;
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(videos));
+    } catch (e) {
+      console.warn("Failed saving videos:", e);
+    }
+  }, [videos]);
+
   const [selectedCategory, setSelectedCategory] = useState("All");
+  const [selectedLevel, setSelectedLevel] = useState("All");
   const [searchQuery, setSearchQuery] = useState("");
-  const [activeVideoModal, setActiveVideoModal] = useState(null);
-  const [watchedVideos, setWatchedVideos] = useState(() => {
-    try {
-      return JSON.parse(localStorage.getItem(WATCHLIST_STORAGE_KEY)) || [];
-    } catch {
-      return [];
-    }
-  });
-  const [savedVideos, setSavedVideos] = useState(() => {
-    try {
-      return JSON.parse(localStorage.getItem(BOOKMARK_STORAGE_KEY)) || [];
-    } catch {
-      return [];
-    }
+  const [activeVideo, setActiveVideo] = useState(null);
+
+  // CRUD Modal State
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingVideo, setEditingVideo] = useState(null);
+
+  // Form State
+  const [formData, setFormData] = useState({
+    title: "",
+    category: "Getting Started",
+    duration: "5:00",
+    level: "Beginner",
+    author: "RBTChat Creator",
+    videoUrl: "",
+    summary: "",
+    tags: "",
+    posterGradient: GRADIENT_PRESETS[0].value,
   });
 
-  const toast = useToast();
-
-  const toggleWatched = (videoId, e) => {
-    e?.stopPropagation();
-    setWatchedVideos((prev) => {
-      const next = prev.includes(videoId)
-        ? prev.filter((id) => id !== videoId)
-        : [...prev, videoId];
-      try {
-        localStorage.setItem(WATCHLIST_STORAGE_KEY, JSON.stringify(next));
-      } catch {}
-      if (!prev.includes(videoId)) {
-        toast.success("Video marked as completed! Keep up the learning.", "Progress Updated");
-      }
-      return next;
+  const openUploadModal = () => {
+    setEditingVideo(null);
+    setFormData({
+      title: "",
+      category: "Getting Started",
+      duration: "5:00",
+      level: "Beginner",
+      author: "RBTChat Creator",
+      videoUrl: "",
+      summary: "",
+      tags: "Tutorial, Guides",
+      posterGradient: GRADIENT_PRESETS[0].value,
     });
+    setIsModalOpen(true);
   };
 
-  const toggleSaved = (videoId, e) => {
-    e?.stopPropagation();
-    setSavedVideos((prev) => {
-      const next = prev.includes(videoId)
-        ? prev.filter((id) => id !== videoId)
-        : [...prev, videoId];
-      try {
-        localStorage.setItem(BOOKMARK_STORAGE_KEY, JSON.stringify(next));
-      } catch {}
-      if (!prev.includes(videoId)) {
-        toast.info("Video added to your Watch Later list.", "Saved to Watchlist");
-      } else {
-        toast.info("Video removed from Watchlist.", "Removed");
-      }
-      return next;
+  const openEditModal = (video, e) => {
+    e.stopPropagation();
+    setEditingVideo(video);
+    setFormData({
+      title: video.title || "",
+      category: video.category || "Getting Started",
+      duration: video.duration || "5:00",
+      level: video.level || "Beginner",
+      author: video.author || "RBTChat Creator",
+      videoUrl: video.videoUrl || "",
+      summary: video.summary || "",
+      tags: Array.isArray(video.tags) ? video.tags.join(", ") : "",
+      posterGradient: video.posterGradient || GRADIENT_PRESETS[0].value,
     });
+    setIsModalOpen(true);
   };
 
+  const handleDeleteVideo = async (videoId, e) => {
+    e.stopPropagation();
+    const confirmed = await confirm({
+      title: "Delete Knowledge Video?",
+      message: "Are you sure you want to remove this video tutorial from the library?",
+      confirmLabel: "Delete Video",
+      danger: true,
+    });
+
+    if (confirmed) {
+      setVideos((prev) => prev.filter((v) => v.id !== videoId));
+      if (activeVideo?.id === videoId) setActiveVideo(null);
+      showToast?.("Video deleted successfully from the library.", "success");
+    }
+  };
+
+  const handleSaveVideo = (e) => {
+    e.preventDefault();
+    if (!formData.title.trim()) {
+      showToast?.("Please provide a video title.", "warning");
+      return;
+    }
+
+    const tagsArray = formData.tags
+      .split(",")
+      .map((t) => t.trim())
+      .filter(Boolean);
+
+    const embedUrl = normalizeVideoUrl(formData.videoUrl);
+
+    if (editingVideo) {
+      // Update existing video
+      setVideos((prev) =>
+        prev.map((v) =>
+          v.id === editingVideo.id
+            ? {
+                ...v,
+                title: formData.title,
+                category: formData.category,
+                duration: formData.duration || "5:00",
+                level: formData.level,
+                author: formData.author,
+                videoUrl: embedUrl,
+                summary: formData.summary,
+                tags: tagsArray.length > 0 ? tagsArray : ["Guide"],
+                posterGradient: formData.posterGradient,
+              }
+            : v
+        )
+      );
+      showToast?.("Video updated successfully!", "success");
+    } else {
+      // Create new video
+      const newVideo = {
+        id: `vid-${Date.now()}`,
+        title: formData.title,
+        category: formData.category,
+        duration: formData.duration || "5:00",
+        level: formData.level,
+        featured: false,
+        author: formData.author || "RBTChat Creator",
+        views: "1.0k",
+        date: new Date().toLocaleDateString("en-US", { month: "short", year: "numeric" }),
+        summary: formData.summary || "Comprehensive tutorial for RBTChat users.",
+        tags: tagsArray.length > 0 ? tagsArray : ["Tutorial", "RBTChat"],
+        videoUrl: embedUrl,
+        posterGradient: formData.posterGradient,
+        chapters: [
+          { time: "0:00", title: "Introduction & Overview" },
+          { time: "2:00", title: "Core Walkthrough & Demonstration" },
+          { time: "4:00", title: "Summary & Pro Tips" },
+        ],
+        tips: ["Practice along with the video in your own RBTChat workspace."],
+      };
+
+      setVideos((prev) => [newVideo, ...prev]);
+      showToast?.("New video uploaded successfully!", "success");
+    }
+
+    setIsModalOpen(false);
+  };
+
+  // Filtered Videos calculation
   const filteredVideos = useMemo(() => {
-    return KNOWLEDGE_VIDEOS.filter((vid) => {
-      const matchesCategory =
-        selectedCategory === "All" || vid.category === selectedCategory;
-      const q = searchQuery.toLowerCase().trim();
-      const matchesQuery =
-        !q ||
-        vid.title.toLowerCase().includes(q) ||
-        vid.summary.toLowerCase().includes(q) ||
-        vid.tags.some((t) => t.toLowerCase().includes(q));
-      return matchesCategory && matchesQuery;
+    return videos.filter((video) => {
+      const matchCategory =
+        selectedCategory === "All" || video.category === selectedCategory;
+      const matchLevel = selectedLevel === "All" || video.level === selectedLevel;
+      const matchSearch =
+        !searchQuery.trim() ||
+        video.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        video.summary.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        video.tags.some((t) => t.toLowerCase().includes(searchQuery.toLowerCase()));
+
+      return matchCategory && matchLevel && matchSearch;
     });
-  }, [selectedCategory, searchQuery]);
-
-  const featuredVideo = useMemo(() => {
-    return KNOWLEDGE_VIDEOS.find((v) => v.featured) || KNOWLEDGE_VIDEOS[0];
-  }, []);
-
-  const progressPercent = Math.round(
-    (watchedVideos.length / KNOWLEDGE_VIDEOS.length) * 100
-  );
+  }, [videos, selectedCategory, selectedLevel, searchQuery]);
 
   return (
     <div className="knowledge-page">
-      {/* ── Header Hero Section ─────────────────────────────── */}
+      {/* ── Hero Section ────────────────────────────────────────────── */}
       <section className="knowledge-hero">
         <div className="knowledge-hero-content">
           <div className="knowledge-badge-pill">
-            <span className="knowledge-sparkle">✨</span>
-            <span>LEARNING HUB &amp; MASTERCLASSES</span>
+            <span>📹</span>
+            <span>Video Learning Hub</span>
           </div>
-
-          <h1 className="knowledge-hero-title">
-            Knowledgeable Videos
-          </h1>
-          <p className="knowledge-hero-desc">
-            Explore step-by-step masterclasses, AI prompt workflows, enterprise encryption setups, and workspace growth strategies designed for power users.
+          <h1>Knowledgeable Videos &amp; Masterclasses</h1>
+          <p>
+            Master RBTChat with curated video tutorials, live workflow demonstrations,
+            security guides, and cryptocurrency walkthroughs.
           </p>
-
-          {/* Search Bar */}
-          <div className="knowledge-search-wrap">
-            <svg
-              className="knowledge-search-icon"
-              viewBox="0 0 24 24"
-              width="18"
-              height="18"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <circle cx="11" cy="11" r="8" />
-              <line x1="21" y1="21" x2="16.65" y2="16.65" />
-            </svg>
-            <input
-              type="text"
-              className="knowledge-search-input"
-              placeholder="Search tutorials, AI features, security, groups, PWA..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-            />
-            {searchQuery && (
-              <button
-                type="button"
-                className="knowledge-search-clear"
-                onClick={() => setSearchQuery("")}
-              >
-                ✕
-              </button>
-            )}
-          </div>
         </div>
 
-        {/* Learning Stats Card */}
-        <div className="knowledge-stats-card">
-          <div className="knowledge-stat-item">
-            <span className="knowledge-stat-num">{KNOWLEDGE_VIDEOS.length}</span>
-            <span className="knowledge-stat-lbl">Masterclasses</span>
-          </div>
-          <div className="knowledge-stat-divider" />
-          <div className="knowledge-stat-item">
-            <span className="knowledge-stat-num">45+</span>
-            <span className="knowledge-stat-lbl">Minutes of Training</span>
-          </div>
-          <div className="knowledge-stat-divider" />
-          <div className="knowledge-stat-item">
-            <span className="knowledge-stat-num">{watchedVideos.length}</span>
-            <span className="knowledge-stat-lbl">Completed</span>
-          </div>
-
-          <div className="knowledge-progress-box">
-            <div className="knowledge-progress-top">
-              <span>Course Completion</span>
-              <strong>{progressPercent}%</strong>
-            </div>
-            <div className="knowledge-progress-bar">
-              <div
-                className="knowledge-progress-fill"
-                style={{ width: `${progressPercent}%` }}
-              />
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ── Featured Spotlight Video Banner ─────────────────── */}
-      {!searchQuery && selectedCategory === "All" && featuredVideo && (
-        <section className="knowledge-spotlight" onClick={() => setActiveVideoModal(featuredVideo)}>
-          <div
-            className="knowledge-spotlight-poster"
-            style={{ background: featuredVideo.posterGradient }}
-          >
-            <div className="knowledge-play-glow-btn">
-              <svg viewBox="0 0 24 24" width="28" height="28" fill="currentColor">
-                <polygon points="5 3 19 12 5 21 5 3" />
-              </svg>
-            </div>
-            <div className="knowledge-duration-pill">{featuredVideo.duration}</div>
-          </div>
-
-          <div className="knowledge-spotlight-info">
-            <div className="knowledge-spotlight-top">
-              <span className="knowledge-badge-featured">⭐ FEATURED MASTERCLASS</span>
-              <span className="knowledge-level-badge">{featuredVideo.level}</span>
-            </div>
-
-            <h2 className="knowledge-spotlight-title">{featuredVideo.title}</h2>
-            <p className="knowledge-spotlight-desc">{featuredVideo.summary}</p>
-
-            <div className="knowledge-spotlight-footer">
-              <div className="knowledge-author-block">
-                <div className="knowledge-author-avatar">RB</div>
-                <div>
-                  <strong>{featuredVideo.author}</strong>
-                  <span>{featuredVideo.views} views • {featuredVideo.date}</span>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                className="knowledge-watch-btn"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setActiveVideoModal(featuredVideo);
-                }}
-              >
-                <span>Watch Masterclass</span>
-                <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
-                  <polygon points="5 3 19 12 5 21 5 3" />
-                </svg>
-              </button>
-            </div>
-          </div>
-        </section>
-      )}
-
-      {/* ── Category Filter Pills ───────────────────────────── */}
-      <section className="knowledge-categories">
-        {CATEGORIES.map((cat) => (
+        <div className="knowledge-hero-actions">
           <button
-            key={cat}
             type="button"
-            className={`knowledge-cat-btn ${selectedCategory === cat ? "active" : ""}`}
-            onClick={() => setSelectedCategory(cat)}
+            className="knowledge-upload-btn"
+            onClick={openUploadModal}
           >
-            {cat}
+            <span>+ Upload New Video</span>
           </button>
-        ))}
+        </div>
       </section>
 
-      {/* ── Video Grid ──────────────────────────────────────── */}
+      {/* ── Search & Filter Controls ─────────────────────────────────── */}
+      <section className="knowledge-controls">
+        <div className="knowledge-search-bar">
+          <span className="knowledge-search-icon">🔍</span>
+          <input
+            type="text"
+            placeholder="Search tutorials, topics, crypto, AI workflows..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+          />
+          {searchQuery && (
+            <button
+              type="button"
+              className="knowledge-clear-search"
+              onClick={() => setSearchQuery("")}
+            >
+              ✕
+            </button>
+          )}
+        </div>
+
+        <div className="knowledge-filters-row">
+          <div className="knowledge-category-pills">
+            {CATEGORIES.map((cat) => (
+              <button
+                key={cat}
+                type="button"
+                className={`knowledge-filter-pill ${selectedCategory === cat ? "active" : ""}`}
+                onClick={() => setSelectedCategory(cat)}
+              >
+                {cat}
+              </button>
+            ))}
+          </div>
+
+          <div className="knowledge-level-selector">
+            <label>Difficulty:</label>
+            <select
+              value={selectedLevel}
+              onChange={(e) => setSelectedLevel(e.target.value)}
+            >
+              <option value="All">All Levels</option>
+              <option value="Beginner">Beginner</option>
+              <option value="Intermediate">Intermediate</option>
+              <option value="Advanced">Advanced</option>
+            </select>
+          </div>
+        </div>
+      </section>
+
+      {/* ── Video Grid ──────────────────────────────────────────────── */}
       <section className="knowledge-grid-section">
         <div className="knowledge-grid-header">
-          <h3>
-            {selectedCategory === "All" ? "All Video Tutorials" : selectedCategory}
-            <span className="knowledge-count-badge">({filteredVideos.length})</span>
-          </h3>
+          <h2>
+            Available Videos <span>({filteredVideos.length})</span>
+          </h2>
         </div>
 
         {filteredVideos.length === 0 ? (
           <div className="knowledge-empty-state">
-            <div className="knowledge-empty-icon">🎬</div>
-            <h4>No video tutorials found</h4>
-            <p>Try searching for a different keyword or choose another category.</p>
+            <div className="empty-icon">📹</div>
+            <h3>No Videos Found</h3>
+            <p>Try adjusting your search query, difficulty level, or category filter.</p>
             <button
               type="button"
               className="knowledge-reset-btn"
               onClick={() => {
-                setSearchQuery("");
                 setSelectedCategory("All");
+                setSelectedLevel("All");
+                setSearchQuery("");
               }}
             >
               Reset Filters
             </button>
           </div>
         ) : (
-          <div className="knowledge-video-grid">
-            {filteredVideos.map((video) => {
-              const isWatched = watchedVideos.includes(video.id);
-              const isSaved = savedVideos.includes(video.id);
-
-              return (
+          <div className="knowledge-videos-grid">
+            {filteredVideos.map((video) => (
+              <article
+                key={video.id}
+                className="knowledge-video-card"
+                onClick={() => setActiveVideo(video)}
+              >
+                {/* Poster / Thumbnail Header */}
                 <div
-                  key={video.id}
-                  className={`knowledge-video-card ${isWatched ? "is-watched" : ""}`}
-                  onClick={() => setActiveVideoModal(video)}
+                  className="knowledge-card-poster"
+                  style={{ background: video.posterGradient }}
                 >
-                  {/* Thumbnail Banner */}
-                  <div
-                    className="knowledge-card-thumb"
-                    style={{ background: video.posterGradient }}
-                  >
-                    <div className="knowledge-card-play">
-                      <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor">
-                        <polygon points="5 3 19 12 5 21 5 3" />
-                      </svg>
-                    </div>
+                  <div className="poster-top-badges">
+                    <span className={`level-badge level-${video.level.toLowerCase()}`}>
+                      {video.level}
+                    </span>
+                    <span className="duration-badge">⏱️ {video.duration}</span>
+                  </div>
 
-                    <span className="knowledge-card-duration">{video.duration}</span>
+                  <div className="poster-play-button">
+                    <span>▶</span>
+                  </div>
 
+                  {/* Card CRUD Actions */}
+                  <div className="card-crud-actions">
                     <button
                       type="button"
-                      className={`knowledge-card-bookmark ${isSaved ? "saved" : ""}`}
-                      title={isSaved ? "Saved to Watchlist" : "Save for later"}
-                      onClick={(e) => toggleSaved(video.id, e)}
+                      className="card-action-btn edit-btn"
+                      onClick={(e) => openEditModal(video, e)}
+                      title="Edit Video"
                     >
-                      <svg viewBox="0 0 24 24" width="16" height="16" fill={isSaved ? "currentColor" : "none"} stroke="currentColor" strokeWidth="2">
-                        <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
-                      </svg>
+                      ✏️
                     </button>
-
-                    {isWatched && (
-                      <span className="knowledge-card-watched-badge">✓ Watched</span>
-                    )}
-                  </div>
-
-                  {/* Card Body */}
-                  <div className="knowledge-card-body">
-                    <div className="knowledge-card-meta">
-                      <span className="knowledge-card-category">{video.category}</span>
-                      <span className="knowledge-card-level">{video.level}</span>
-                    </div>
-
-                    <h4 className="knowledge-card-title">{video.title}</h4>
-                    <p className="knowledge-card-desc">{video.summary}</p>
-
-                    {/* Card Tags */}
-                    <div className="knowledge-card-tags">
-                      {video.tags.map((tag) => (
-                        <span key={tag} className="knowledge-tag-chip">
-                          #{tag}
-                        </span>
-                      ))}
-                    </div>
-
-                    {/* Card Footer */}
-                    <div className="knowledge-card-footer">
-                      <div className="knowledge-card-author">
-                        <span>{video.author}</span>
-                        <small>{video.views} views</small>
-                      </div>
-
-                      <button
-                        type="button"
-                        className={`knowledge-check-btn ${isWatched ? "completed" : ""}`}
-                        title={isWatched ? "Mark as uncompleted" : "Mark as completed"}
-                        onClick={(e) => toggleWatched(video.id, e)}
-                      >
-                        {isWatched ? "✓ Done" : "Mark Done"}
-                      </button>
-                    </div>
+                    <button
+                      type="button"
+                      className="card-action-btn delete-btn"
+                      onClick={(e) => handleDeleteVideo(video.id, e)}
+                      title="Delete Video"
+                    >
+                      🗑️
+                    </button>
                   </div>
                 </div>
-              );
-            })}
+
+                {/* Card Content */}
+                <div className="knowledge-card-body">
+                  <span className="card-category">{video.category}</span>
+                  <h3 className="card-title">{video.title}</h3>
+                  <p className="card-summary">{video.summary}</p>
+
+                  <div className="card-tags">
+                    {video.tags.map((tag) => (
+                      <span key={tag} className="tag-pill">
+                        #{tag}
+                      </span>
+                    ))}
+                  </div>
+
+                  <div className="card-footer">
+                    <span className="card-author">👤 {video.author}</span>
+                    <span className="card-views">👁️ {video.views}</span>
+                  </div>
+                </div>
+              </article>
+            ))}
           </div>
         )}
       </section>
 
-      {/* ── Interactive Video Player Modal ──────────────────── */}
-      {activeVideoModal && (
-        <div className="knowledge-modal-backdrop" onClick={() => setActiveVideoModal(null)}>
+      {/* ── Active Video Player Modal ───────────────────────────────── */}
+      {activeVideo && (
+        <div
+          className="knowledge-player-modal-backdrop"
+          onClick={() => setActiveVideo(null)}
+        >
           <div
-            className="knowledge-modal-dialog"
+            className="knowledge-player-modal"
             onClick={(e) => e.stopPropagation()}
-            role="dialog"
-            aria-modal="true"
           >
-            {/* Modal Header */}
-            <div className="knowledge-modal-header">
-              <div className="knowledge-modal-meta">
-                <span className="knowledge-modal-badge">{activeVideoModal.category}</span>
-                <span className="knowledge-modal-level">{activeVideoModal.level}</span>
+            <div className="player-modal-header">
+              <div className="player-title-box">
+                <span className="player-category">{activeVideo.category}</span>
+                <h2>{activeVideo.title}</h2>
               </div>
 
               <button
                 type="button"
-                className="knowledge-modal-close"
-                onClick={() => setActiveVideoModal(null)}
-                aria-label="Close video player"
+                className="player-close-btn"
+                onClick={() => setActiveVideo(null)}
+                aria-label="Close Video Player"
               >
                 ✕
               </button>
             </div>
 
-            {/* Video Player Display */}
-            <div className="knowledge-player-container">
-              <div
-                className="knowledge-player-mock"
-                style={{ background: activeVideoModal.posterGradient }}
-              >
-                <div className="knowledge-player-overlay">
-                  <div className="knowledge-player-big-play">
-                    <svg viewBox="0 0 24 24" width="44" height="44" fill="currentColor">
-                      <polygon points="5 3 19 12 5 21 5 3" />
-                    </svg>
-                  </div>
-                  <h3 className="knowledge-player-banner-title">{activeVideoModal.title}</h3>
-                  <p className="knowledge-player-banner-sub">
-                    Duration: {activeVideoModal.duration} • Presented by {activeVideoModal.author}
-                  </p>
-                </div>
-              </div>
+            {/* Video Stream Iframe */}
+            <div className="player-iframe-container">
+              <iframe
+                src={activeVideo.videoUrl}
+                title={activeVideo.title}
+                frameBorder="0"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                allowFullScreen
+              />
             </div>
 
-            {/* Modal Content Info */}
-            <div className="knowledge-modal-content">
-              <div className="knowledge-modal-actions-bar">
-                <button
-                  type="button"
-                  className={`knowledge-modal-action-btn ${watchedVideos.includes(activeVideoModal.id) ? "active" : ""}`}
-                  onClick={(e) => toggleWatched(activeVideoModal.id, e)}
-                >
-                  <span>{watchedVideos.includes(activeVideoModal.id) ? "✓ Completed" : "Mark as Completed"}</span>
-                </button>
+            {/* Video Metadata & Chapters */}
+            <div className="player-modal-details">
+              <div className="player-left-meta">
+                <h3>About this Tutorial</h3>
+                <p>{activeVideo.summary}</p>
 
-                <button
-                  type="button"
-                  className={`knowledge-modal-action-btn ${savedVideos.includes(activeVideoModal.id) ? "active" : ""}`}
-                  onClick={(e) => toggleSaved(activeVideoModal.id, e)}
-                >
-                  <span>{savedVideos.includes(activeVideoModal.id) ? "★ Saved to Watchlist" : "☆ Save to Watchlist"}</span>
-                </button>
+                {activeVideo.tips && activeVideo.tips.length > 0 && (
+                  <div className="player-tips-box">
+                    <strong>💡 Pro Tips:</strong>
+                    <ul>
+                      {activeVideo.tips.map((tip, idx) => (
+                        <li key={idx}>{tip}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
               </div>
 
-              <h2 className="knowledge-modal-title">{activeVideoModal.title}</h2>
-              <p className="knowledge-modal-desc">{activeVideoModal.summary}</p>
-
-              {/* Chapters & Timestamps */}
-              {activeVideoModal.chapters && activeVideoModal.chapters.length > 0 && (
-                <div className="knowledge-chapters-section">
-                  <h4 className="knowledge-section-subtitle">📑 Chapters &amp; Key Timestamps</h4>
-                  <div className="knowledge-chapters-list">
-                    {activeVideoModal.chapters.map((ch, idx) => (
-                      <div key={idx} className="knowledge-chapter-item">
-                        <span className="knowledge-chapter-time">{ch.time}</span>
-                        <span className="knowledge-chapter-title">{ch.title}</span>
+              {activeVideo.chapters && activeVideo.chapters.length > 0 && (
+                <div className="player-right-chapters">
+                  <h3>⏱️ Video Chapters</h3>
+                  <div className="chapters-list">
+                    {activeVideo.chapters.map((ch, idx) => (
+                      <div key={idx} className="chapter-item">
+                        <span className="chapter-time">{ch.time}</span>
+                        <span className="chapter-title">{ch.title}</span>
                       </div>
                     ))}
                   </div>
                 </div>
               )}
-
-              {/* Pro Tips */}
-              {activeVideoModal.tips && activeVideoModal.tips.length > 0 && (
-                <div className="knowledge-tips-section">
-                  <h4 className="knowledge-section-subtitle">💡 Pro Tips &amp; Key Takeaways</h4>
-                  <ul className="knowledge-tips-list">
-                    {activeVideoModal.tips.map((tip, idx) => (
-                      <li key={idx}>{tip}</li>
-                    ))}
-                  </ul>
-                </div>
-              )}
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── Upload / Edit Video Modal ──────────────────────────────── */}
+      {isModalOpen && (
+        <div
+          className="knowledge-player-modal-backdrop"
+          onClick={() => setIsModalOpen(false)}
+        >
+          <div
+            className="knowledge-crud-modal"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="player-modal-header">
+              <h2>{editingVideo ? "Edit Knowledge Video" : "Upload New Knowledge Video"}</h2>
+              <button
+                type="button"
+                className="player-close-btn"
+                onClick={() => setIsModalOpen(false)}
+              >
+                ✕
+              </button>
+            </div>
+
+            <form className="knowledge-crud-form" onSubmit={handleSaveVideo}>
+              <div className="form-group">
+                <label>Video Title *</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g., Mastering RBTChat AI Assistant"
+                  value={formData.title}
+                  onChange={(e) => setFormData({ ...formData, title: e.target.value })}
+                />
+              </div>
+
+              <div className="form-row-2">
+                <div className="form-group">
+                  <label>Category</label>
+                  <select
+                    value={formData.category}
+                    onChange={(e) => setFormData({ ...formData, category: e.target.value })}
+                  >
+                    {CATEGORIES.filter((c) => c !== "All").map((cat) => (
+                      <option key={cat} value={cat}>
+                        {cat}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="form-group">
+                  <label>Difficulty Level</label>
+                  <select
+                    value={formData.level}
+                    onChange={(e) => setFormData({ ...formData, level: e.target.value })}
+                  >
+                    <option value="Beginner">Beginner</option>
+                    <option value="Intermediate">Intermediate</option>
+                    <option value="Advanced">Advanced</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="form-row-2">
+                <div className="form-group">
+                  <label>Video Duration</label>
+                  <input
+                    type="text"
+                    placeholder="e.g., 6:45"
+                    value={formData.duration}
+                    onChange={(e) => setFormData({ ...formData, duration: e.target.value })}
+                  />
+                </div>
+
+                <div className="form-group">
+                  <label>Author / Presenter</label>
+                  <input
+                    type="text"
+                    placeholder="e.g., RBTChat Core Team"
+                    value={formData.author}
+                    onChange={(e) => setFormData({ ...formData, author: e.target.value })}
+                  />
+                </div>
+              </div>
+
+              <div className="form-group">
+                <label>Video Embed or YouTube URL</label>
+                <input
+                  type="url"
+                  placeholder="e.g., https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+                  value={formData.videoUrl}
+                  onChange={(e) => setFormData({ ...formData, videoUrl: e.target.value })}
+                />
+              </div>
+
+              <div className="form-group">
+                <label>Summary &amp; Description</label>
+                <textarea
+                  rows="3"
+                  placeholder="Provide an overview of what viewers will learn in this session..."
+                  value={formData.summary}
+                  onChange={(e) => setFormData({ ...formData, summary: e.target.value })}
+                />
+              </div>
+
+              <div className="form-group">
+                <label>Tags (Comma separated)</label>
+                <input
+                  type="text"
+                  placeholder="e.g., AI, Automation, Productivity"
+                  value={formData.tags}
+                  onChange={(e) => setFormData({ ...formData, tags: e.target.value })}
+                />
+              </div>
+
+              <div className="form-group">
+                <label>Card Poster Theme Gradient</label>
+                <div className="gradient-presets-picker">
+                  {GRADIENT_PRESETS.map((preset) => (
+                    <button
+                      key={preset.name}
+                      type="button"
+                      className={`gradient-preset-btn ${formData.posterGradient === preset.value ? "selected" : ""}`}
+                      style={{ background: preset.value }}
+                      onClick={() => setFormData({ ...formData, posterGradient: preset.value })}
+                      title={preset.name}
+                    />
+                  ))}
+                </div>
+              </div>
+
+              <div className="form-actions-row">
+                <button
+                  type="button"
+                  className="form-cancel-btn"
+                  onClick={() => setIsModalOpen(false)}
+                >
+                  Cancel
+                </button>
+                <button type="submit" className="form-submit-btn">
+                  {editingVideo ? "💾 Save Changes" : "🚀 Upload Video"}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

@@ -5,7 +5,7 @@ import { CHAT_WALLPAPERS, getWallpaperById } from "./chatWallpapers";
 import { useRole } from "../context/RoleContext";
 import { useAppBranding, saveBranding, resetBranding, PRESET_LOGOS, DEFAULT_BRANDING } from "../utils/branding";
 import "./Settings.css";
-import { uploadAvatar, deleteAvatar, updateUserProfile, getActiveServerOrigin } from "../api";
+import { uploadAvatar, deleteAvatar, updateUserProfile, checkUsernameAvailability, getActiveServerOrigin } from "../api";
 import { useToast } from "../context/ToastContext";
 
 const SETTINGS_STORAGE_KEY = "rbtchatPreferences";
@@ -77,6 +77,7 @@ export const COUNTRIES_LIST = [
 
 const DEFAULT_PREFERENCES = {
   profile: {
+    username: "",
     about: "",
     organization: "",
     designation: "",
@@ -184,13 +185,14 @@ function calculateProfileCompletion(form, hasAvatar) {
   let score = 0;
   if (hasAvatar) score += 10;
   if (form?.name && form.name.trim().length >= 2) score += 10;
+  if (form?.username && form.username.trim().length >= 3) score += 10; // Unique Username
   if (form?.headline && form.headline.trim().length > 0) score += 10;
-  if (form?.about && form.about.trim().length > 0) score += 15;
+  if (form?.about && form.about.trim().length > 0) score += 10;
   if (form?.organization && form.organization.trim().length > 0) score += 10;
   if (form?.designation && form.designation.trim().length > 0) score += 5;
   if (form?.country && form.country.trim().length > 0) score += 5;
   if ((form?.state && form.state.trim().length > 0) || (form?.city && form.city.trim().length > 0)) score += 5;
-  if (form?.website || form?.linkedin || form?.xTwitter || form?.youtube || form?.facebook || form?.instagram) score += 10;
+  if (form?.website || form?.linkedin || form?.xTwitter || form?.youtube || form?.facebook || form?.instagram) score += 5;
   if (Array.isArray(form?.domains) && form.domains.length > 0) score += 10;
   if (Array.isArray(form?.specialisations) && form.specialisations.length > 0) score += 10;
   return Math.min(100, score);
@@ -200,6 +202,7 @@ function buildInitialProfileForm(currentUser, profilePreferences = {}) {
   const p = profilePreferences || {};
   return {
     name: currentUser?.name || "",
+    username: currentUser?.username || p.username || "",
     email: currentUser?.email || "",
     organization: currentUser?.organization || p.organization || "",
     designation: currentUser?.designation || p.designation || "",
@@ -515,8 +518,35 @@ function Settings({
   const fileInputRef = useRef(null);
   const [viewerOpen, setViewerOpen] = useState(false);
   const [profileActiveTab, setProfileActiveTab] = useState("basic"); // "basic" | "domain"
+  const [usernameStatus, setUsernameStatus] = useState({ available: null, message: "" });
 
   const completionPercentage = calculateProfileCompletion(profileForm, Boolean(avatarUrl));
+
+  const handleSettingsUsernameChange = async (val) => {
+    const clean = val.toLowerCase().replace(/[^a-z0-9_.-]/g, "");
+    setProfileForm((prev) => ({ ...prev, username: clean }));
+
+    if (clean === currentUser?.username) {
+      setUsernameStatus({ available: true, message: "Your current username" });
+      return;
+    }
+
+    if (clean.length < 3) {
+      setUsernameStatus({ available: false, message: "Minimum 3 characters" });
+      return;
+    }
+
+    try {
+      const res = await checkUsernameAvailability(clean);
+      if (res?.available) {
+        setUsernameStatus({ available: true, message: `@${clean} is available!` });
+      } else {
+        setUsernameStatus({ available: false, message: res?.message || "Already taken" });
+      }
+    } catch {
+      // Ignore
+    }
+  };
 
   const updateSection = (sectionName, updater) => {
     setPreferences((currentPreferences) => ({
@@ -541,8 +571,10 @@ function Settings({
 
   const handleProfileSave = async (showNotification = true) => {
     const trimmedName = profileForm.name?.trim() || currentUser.name;
+    const cleanUsername = (profileForm.username || "").toLowerCase().trim().replace(/^@/, "");
     const payload = {
       name: trimmedName,
+      username: cleanUsername,
       organization: profileForm.organization?.trim() || "",
       designation: profileForm.designation?.trim() || "",
       headline: profileForm.headline?.trim() || "",
@@ -1034,7 +1066,7 @@ function Settings({
               )}
             </div>
 
-            {/* Name, Organization, Designation Fields */}
+            {/* Name, Username, Organization, Designation Fields */}
             <div className="mentor-names-grid">
               <div className="mentor-field-group">
                 <label className="mentor-field-label">
@@ -1047,6 +1079,46 @@ function Settings({
                   value={profileForm.name}
                   onChange={(e) => setProfileForm({ ...profileForm, name: e.target.value })}
                 />
+              </div>
+
+              <div className="mentor-field-group">
+                <label className="mentor-field-label">
+                  Unique Username <span className="mentor-req-star">*</span>
+                  {usernameStatus.message && (
+                    <span
+                      style={{
+                        marginLeft: 8,
+                        fontSize: 11,
+                        fontWeight: 700,
+                        color: usernameStatus.available ? "#10b981" : "#f43f5e",
+                      }}
+                    >
+                      {usernameStatus.available ? "✓ " : "✕ "}
+                      {usernameStatus.message}
+                    </span>
+                  )}
+                </label>
+                <div style={{ position: "relative", display: "flex", alignItems: "center" }}>
+                  <span
+                    style={{
+                      position: "absolute",
+                      left: 12,
+                      fontWeight: 800,
+                      color: "#ec4899",
+                      fontSize: 14,
+                    }}
+                  >
+                    @
+                  </span>
+                  <input
+                    type="text"
+                    style={{ paddingLeft: 30 }}
+                    className="mentor-input"
+                    placeholder="unique_handle (e.g. akshansh19)"
+                    value={profileForm.username || ""}
+                    onChange={(e) => handleSettingsUsernameChange(e.target.value)}
+                  />
+                </div>
               </div>
 
               <div className="mentor-field-group">

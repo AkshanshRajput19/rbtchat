@@ -522,6 +522,31 @@ router.delete("/users/avatar", authMiddleware, async (req, res) => {
     }
 });
 
+// Check username availability
+router.get("/users/check-username", authMiddleware, async (req, res) => {
+    try {
+        const rawUsername = String(req.query.username || "").trim().toLowerCase().replace(/^@/, "");
+        if (!rawUsername || rawUsername.length < 3) {
+            return res.json({ available: false, message: "Username must be at least 3 characters long." });
+        }
+
+        const validPattern = /^[a-z0-9_.-]{3,30}$/;
+        if (!validPattern.test(rawUsername)) {
+            return res.json({ available: false, message: "Username can only contain lowercase letters, numbers, dots, and underscores." });
+        }
+
+        const existing = await User.findOne({ username: rawUsername, _id: { $ne: req.userId } });
+        if (existing) {
+            return res.json({ available: false, message: "Username is already taken by another user." });
+        }
+
+        return res.json({ available: true, username: rawUsername });
+    } catch (err) {
+        console.error("Check username error:", err);
+        return res.status(500).json({ available: false, message: "Server error checking username." });
+    }
+});
+
 // Update mentor profile & details
 router.put("/users/profile", authMiddleware, async (req, res) => {
     try {
@@ -532,6 +557,7 @@ router.put("/users/profile", authMiddleware, async (req, res) => {
 
         const {
             name,
+            username,
             organization,
             designation,
             headline,
@@ -548,6 +574,27 @@ router.put("/users/profile", authMiddleware, async (req, res) => {
 
         if (name && typeof name === "string" && name.trim()) {
             user.name = name.trim();
+        }
+
+        if (username !== undefined) {
+            const cleanUsername = String(username || "").trim().toLowerCase().replace(/^@/, "");
+            if (cleanUsername) {
+                const validPattern = /^[a-z0-9_.-]{3,30}$/;
+                if (!validPattern.test(cleanUsername)) {
+                    return res.status(400).json({
+                        success: false,
+                        message: "Invalid username format. Use 3-30 characters with lowercase letters, numbers, dots, or underscores."
+                    });
+                }
+                const existing = await User.findOne({ username: cleanUsername, _id: { $ne: req.userId } });
+                if (existing) {
+                    return res.status(400).json({
+                        success: false,
+                        message: `Username @${cleanUsername} is already taken. Please choose another unique username.`
+                    });
+                }
+                user.username = cleanUsername;
+            }
         }
 
         if (organization !== undefined) user.organization = String(organization || "").trim();
@@ -586,6 +633,7 @@ router.put("/users/profile", authMiddleware, async (req, res) => {
             id: user._id,
             _id: user._id,
             name: user.name,
+            username: user.username || "",
             email: user.email,
             role: user.role,
             phoneNumber: user.phoneNumber || "",
