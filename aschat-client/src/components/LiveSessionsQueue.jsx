@@ -1,157 +1,102 @@
-import React, { useState, useEffect, useRef, useMemo } from "react";
-import "./LiveSessionsQueue.css";
+import React, { useState, useEffect, useRef } from "react";
+import api, { getActiveServerOrigin } from "../api";
 import { useToast } from "../context/ToastContext";
+import "./LiveSessionsQueue.css";
 
-// ─── Default Mock Participants in Session ────────────────────────────────────
-const INITIAL_PARTICIPANTS = [
-  {
-    id: "part-host",
-    name: "Alex Sterling (Host)",
-    role: "Host",
-    avatar: "AS",
-    avatarBg: "linear-gradient(135deg, #ec4899, #a855f7)",
-    isMuted: false,
-    isVideoOn: true,
-    isHandRaised: false,
-    isSpeaking: true,
-    handRaisedTime: null,
-  },
-  {
-    id: "part-2",
-    name: "Elena Vance (AI Lead)",
-    role: "Speaker",
-    avatar: "EV",
-    avatarBg: "linear-gradient(135deg, #6366f1, #8b5cf6)",
-    isMuted: false,
-    isVideoOn: true,
-    isHandRaised: false,
-    isSpeaking: false,
-    handRaisedTime: null,
-  },
-  {
-    id: "part-3",
-    name: "Marcus Chen",
-    role: "Attendee",
-    avatar: "MC",
-    avatarBg: "linear-gradient(135deg, #10b981, #059669)",
-    isMuted: true,
-    isVideoOn: false,
-    isHandRaised: true,
-    isSpeaking: false,
-    handRaisedTime: "2m ago",
-  },
-  {
-    id: "part-4",
-    name: "Sophia Rodriguez",
-    role: "Attendee",
-    avatar: "SR",
-    avatarBg: "linear-gradient(135deg, #f59e0b, #d97706)",
-    isMuted: true,
-    isVideoOn: true,
-    isHandRaised: true,
-    isSpeaking: false,
-    handRaisedTime: "45s ago",
-  },
-];
-
-// ─── Scheduled Sessions Catalog ──────────────────────────────────────────────
-const SCHEDULED_SESSIONS = [
-  {
-    id: "session-tech-sync",
-    title: "Weekly Engineering & Architecture Sync",
-    host: "Alex Sterling",
-    participantsCount: 4,
-    maxCapacity: 50,
-    isLiveNow: true,
-    queueCount: 2,
-    code: "SYNC-8921",
-    category: "Engineering",
-  },
-  {
-    id: "session-ai-jam",
-    title: "Live Prompt Engineering & Agentic Workflow Jam",
-    host: "Elena Vance",
-    participantsCount: 18,
-    maxCapacity: 100,
-    isLiveNow: true,
-    queueCount: 5,
-    code: "AI-JAM-402",
-    category: "AI & Innovation",
-  },
-  {
-    id: "session-office-hours",
-    title: "Open Developer Office Hours & 1-on-1 Debug Queue",
-    host: "Marcus Chen",
-    participantsCount: 8,
-    maxCapacity: 25,
-    isLiveNow: false,
-    startsIn: "Starts in 45 mins",
-    queueCount: 0,
-    code: "OFFICE-773",
-    category: "Support & Review",
-  },
-];
-
-// ─── Reaction Emojis ──────────────────────────────────────────────────────────
+// Reaction Emojis
 const REACTION_EMOJIS = ["❤️", "👏", "🔥", "🎉", "🚀", "💡", "💯", "😮"];
 
 export default function LiveSessionsQueue({ currentUser, onNavigate }) {
-  // Session View state: "lobby" | "in-meeting"
-  const [sessionState, setSessionState] = useState("lobby");
-  const [currentMeeting, setCurrentMeeting] = useState(SCHEDULED_SESSIONS[0]);
-  const [joinCodeInput, setJoinCodeInput] = useState("");
+  const toast = useToast();
 
-  // Media state
+  // View state: "lobby" | "in-meeting"
+  const [sessionState, setSessionState] = useState("lobby");
+  const [activeMeeting, setActiveMeeting] = useState(null);
+  const [joinCodeInput, setJoinCodeInput] = useState("");
+  const [myMeetings, setMyMeetings] = useState(() => {
+    try {
+      const saved = localStorage.getItem("rbtchat_scheduled_meetings");
+      if (saved) return JSON.parse(saved);
+    } catch {}
+    return [
+      {
+        id: "room-instant-1",
+        title: "Workspace Team Room",
+        hostName: currentUser?.name || "You",
+        hostEmail: currentUser?.email || "",
+        code: "MEET-9182",
+        createdAt: new Date().toISOString(),
+      },
+    ];
+  });
+
+  // Schedule modal state
+  const [showScheduleModal, setShowScheduleModal] = useState(false);
+  const [scheduleTitle, setScheduleTitle] = useState("");
+  const [scheduleDateTime, setScheduleDateTime] = useState("");
+
+  // Media state (only active when in-meeting)
   const [isMuted, setIsMuted] = useState(false);
   const [isVideoOn, setIsVideoOn] = useState(true);
   const [isScreenSharing, setIsScreenSharing] = useState(false);
   const [isHandRaised, setIsHandRaised] = useState(false);
-  const [layoutMode, setLayoutMode] = useState("stage"); // "stage" | "grid" | "whiteboard"
+  const [layoutMode, setLayoutMode] = useState("grid"); // "grid" | "stage" | "whiteboard"
+  const [activeSpeakerId, setActiveSpeakerId] = useState("you");
+
+  // Real Workspace Users list
+  const [workspaceUsers, setWorkspaceUsers] = useState([]);
+  const [participants, setParticipants] = useState([]);
+  const [showInviteModal, setShowInviteModal] = useState(false);
 
   // Drawers
-  const [activeDrawer, setActiveDrawer] = useState("chat"); // "chat" | "queue" | "participants" | null
-  const [chatMessages, setChatMessages] = useState([
-    {
-      id: "msg-1",
-      sender: "Alex Sterling",
-      text: "Welcome everyone! Feel free to raise your hand to ask questions or share your screen.",
-      time: "6:01 PM",
-      isHost: true,
-    },
-    {
-      id: "msg-2",
-      sender: "Elena Vance",
-      text: "I am ready to demo the new agentic workflow tool pipeline.",
-      time: "6:03 PM",
-      isHost: false,
-    },
-  ]);
+  const [activeDrawer, setActiveDrawer] = useState(null); // "chat" | "participants" | "queue" | null
+  const [chatMessages, setChatMessages] = useState([]);
   const [newChatMessage, setNewChatMessage] = useState("");
 
-  // Participants list & Speaker Queue
-  const [participants, setParticipants] = useState(INITIAL_PARTICIPANTS);
-
-  // Floating reactions array
+  // Floating reactions
   const [floatingReactions, setFloatingReactions] = useState([]);
 
-  // Marker / Whiteboard state
+  // Whiteboard / Annotation
   const [isMarkerActive, setIsMarkerActive] = useState(false);
-  const [markerColor, setMarkerColor] = useState("#ec4899");
+  const [markerColor, setMarkerColor] = useState("#a855f7");
   const [markerSize, setMarkerSize] = useState(4);
   const [isErasing, setIsErasing] = useState(false);
   const canvasRef = useRef(null);
   const isDrawingRef = useRef(false);
 
-  // Video streams refs
+  // Media Streams refs
   const localVideoRef = useRef(null);
   const screenShareVideoRef = useRef(null);
   const localStreamRef = useRef(null);
   const screenStreamRef = useRef(null);
 
-  // Timer
-  const [meetingSeconds, setMeetingSeconds] = useState(872); // ~14:32
+  // Meeting timer
+  const [meetingSeconds, setMeetingSeconds] = useState(0);
 
-  const toast = useToast();
+  // Fetch real workspace users
+  useEffect(() => {
+    const loadUsers = async () => {
+      try {
+        const res = await api.get("/users");
+        if (res.data?.users && Array.isArray(res.data.users)) {
+          const others = res.data.users.filter(
+            (u) => u._id !== currentUser?._id && u._id !== currentUser?.id
+          );
+          setWorkspaceUsers(others);
+        }
+      } catch (err) {
+        console.warn("Could not fetch workspace users for live sessions:", err);
+      }
+    };
+    loadUsers();
+  }, [currentUser]);
+
+  // Save meetings to localStorage
+  useEffect(() => {
+    try {
+      localStorage.setItem("rbtchat_scheduled_meetings", JSON.stringify(myMeetings));
+    } catch {}
+  }, [myMeetings]);
 
   // Meeting timer effect
   useEffect(() => {
@@ -160,29 +105,32 @@ export default function LiveSessionsQueue({ currentUser, onNavigate }) {
       interval = setInterval(() => {
         setMeetingSeconds((prev) => prev + 1);
       }, 1000);
+    } else {
+      setMeetingSeconds(0);
     }
     return () => clearInterval(interval);
   }, [sessionState]);
 
-  const formatTimer = (totalSeconds) => {
-    const hrs = Math.floor(totalSeconds / 3600);
-    const mins = Math.floor((totalSeconds % 3600) / 60);
-    const secs = totalSeconds % 60;
-    if (hrs > 0) {
-      return `${hrs.toString().padStart(2, "0")}:${mins.toString().padStart(2, "0")}:${secs.toString().padStart(2, "0")}`;
-    }
-    return `${mins.toString().padStart(2, "0")}:${secs.toString().padStart(2, "0")}`;
-  };
+  // Clean up media on unmount
+  useEffect(() => {
+    return () => {
+      stopCamera();
+      if (screenStreamRef.current) {
+        screenStreamRef.current.getTracks().forEach((t) => t.stop());
+      }
+    };
+  }, []);
 
-  // ── Start/Stop Camera Media Stream ──────────────────────────────────────────
+  // ── Camera Initialization & Teardown (ONLY when in-meeting) ────────────────
   const startCamera = async () => {
     try {
       if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
         const stream = await navigator.mediaDevices.getUserMedia({
-          video: true,
+          video: { width: { ideal: 1280 }, height: { ideal: 720 } },
           audio: true,
         });
         localStreamRef.current = stream;
+
         if (localVideoRef.current) {
           localVideoRef.current.srcObject = stream;
         }
@@ -190,8 +138,8 @@ export default function LiveSessionsQueue({ currentUser, onNavigate }) {
         setIsMuted(false);
       }
     } catch (err) {
-      console.warn("Camera preview unavailable or permission denied, fallback active:", err);
-      setIsVideoOn(true);
+      console.warn("Camera preview unavailable or permission denied:", err);
+      setIsVideoOn(false);
     }
   };
 
@@ -233,7 +181,7 @@ export default function LiveSessionsQueue({ currentUser, onNavigate }) {
     });
   };
 
-  // ── Screen Sharing ──────────────────────────────────────────────────────────
+  // ── Screen Sharing (Real Display Media) ────────────────────────────────────
   const toggleScreenShare = async () => {
     if (isScreenSharing) {
       if (screenStreamRef.current) {
@@ -258,7 +206,7 @@ export default function LiveSessionsQueue({ currentUser, onNavigate }) {
           }
           setIsScreenSharing(true);
           setLayoutMode("stage");
-          toast.success("Screen sharing started! All participants can now see your screen.", "Sharing Screen");
+          toast.success("Screen sharing started! All participants can view your screen.", "Sharing Screen");
 
           stream.getVideoTracks()[0].onended = () => {
             setIsScreenSharing(false);
@@ -268,854 +216,929 @@ export default function LiveSessionsQueue({ currentUser, onNavigate }) {
             toast.info("Screen sharing ended", "Screen Share Closed");
           };
         } else {
-          setIsScreenSharing(true);
-          toast.success("Mock screen share presentation mode enabled.", "Screen Sharing");
+          toast.error("Screen sharing is not supported on this browser.", "Unsupported");
         }
       } catch (err) {
-        console.warn("Screen share cancelled or not allowed:", err);
+        console.warn("Screen share cancelled or permission denied:", err);
       }
     }
   };
 
-  // ── Raise Hand & Queue ──────────────────────────────────────────────────────
+  // ── Start / Join Meeting ───────────────────────────────────────────────────
+  const startInstantMeeting = (title = "Instant Workspace Meeting") => {
+    const roomCode = `MEET-${Math.floor(1000 + Math.random() * 9000)}`;
+    const meeting = {
+      id: `room-${Date.now()}`,
+      title: title || "Instant Workspace Meeting",
+      hostName: currentUser?.name || "You",
+      hostEmail: currentUser?.email || "",
+      code: roomCode,
+      createdAt: new Date().toISOString(),
+    };
+
+    setMyMeetings((prev) => [meeting, ...prev]);
+    joinMeetingRoom(meeting);
+  };
+
+  const joinMeetingRoom = (meeting) => {
+    setActiveMeeting(meeting);
+    setMeetingSeconds(0);
+    setChatMessages([]);
+    setIsHandRaised(false);
+
+    // Initial real participants with currentUser as host
+    const userInitials = (currentUser?.name || "You")
+      .split(" ")
+      .map((n) => n[0])
+      .join("")
+      .slice(0, 2)
+      .toUpperCase();
+
+    const hostParticipant = {
+      id: "you",
+      name: `${currentUser?.name || "You"} (Host)`,
+      username: currentUser?.username || currentUser?.email?.split("@")[0] || "you",
+      avatar: currentUser?.avatar || "",
+      initials: userInitials,
+      role: "Host",
+      isMuted: isMuted,
+      isVideoOn: isVideoOn,
+      isHandRaised: false,
+      isSpeaking: false,
+    };
+
+    setParticipants([hostParticipant]);
+    setSessionState("in-meeting");
+
+    // Start camera only upon entering meeting room
+    startCamera();
+
+    toast.success(`Joined "${meeting.title}" (Room ID: ${meeting.code})`, "Meeting Live 🚀");
+  };
+
+  const handleJoinByCode = () => {
+    const code = joinCodeInput.trim().toUpperCase();
+    if (!code) {
+      toast.error("Please enter a meeting code or link.", "Code Required");
+      return;
+    }
+
+    const found = myMeetings.find((m) => m.code === code);
+    if (found) {
+      joinMeetingRoom(found);
+    } else {
+      const guestMeeting = {
+        id: `room-${Date.now()}`,
+        title: `Meeting Room (${code})`,
+        hostName: "Workspace Host",
+        code: code,
+        createdAt: new Date().toISOString(),
+      };
+      joinMeetingRoom(guestMeeting);
+    }
+  };
+
+  const handleScheduleSubmit = (e) => {
+    e.preventDefault();
+    if (!scheduleTitle.trim()) {
+      toast.error("Please enter a meeting title.", "Title Required");
+      return;
+    }
+
+    const roomCode = `MEET-${Math.floor(1000 + Math.random() * 9000)}`;
+    const newMeeting = {
+      id: `room-${Date.now()}`,
+      title: scheduleTitle.trim(),
+      hostName: currentUser?.name || "You",
+      hostEmail: currentUser?.email || "",
+      code: roomCode,
+      scheduledTime: scheduleDateTime || new Date().toISOString(),
+      createdAt: new Date().toISOString(),
+    };
+
+    setMyMeetings((prev) => [newMeeting, ...prev]);
+    setShowScheduleModal(false);
+    setScheduleTitle("");
+    setScheduleDateTime("");
+    toast.success(`Meeting scheduled! Room ID: ${roomCode}`, "Scheduled");
+  };
+
+  const handleLeaveMeeting = () => {
+    stopCamera();
+    if (screenStreamRef.current) {
+      screenStreamRef.current.getTracks().forEach((t) => t.stop());
+      screenStreamRef.current = null;
+    }
+    setIsScreenSharing(false);
+    setSessionState("lobby");
+    setActiveMeeting(null);
+    toast.info("You have left the meeting.", "Call Ended");
+  };
+
+  const copyInviteLink = (code) => {
+    const link = `${window.location.origin}/meet/${code}`;
+    navigator.clipboard?.writeText(link);
+    toast.success(`Meeting invite copied: ${link}`, "Link Copied 📋");
+  };
+
+  const deleteMeeting = (id) => {
+    setMyMeetings((prev) => prev.filter((m) => m.id !== id));
+    toast.info("Meeting removed.", "Deleted");
+  };
+
+  // ── Invite Real Workspace Users into Meeting ───────────────────────────────
+  const addParticipantToMeeting = (user) => {
+    const exists = participants.some((p) => p.id === user._id || p.id === user.id);
+    if (exists) {
+      toast.info(`${user.name} is already in the meeting.`, "Already Added");
+      return;
+    }
+
+    const userInitials = (user.name || "User")
+      .split(" ")
+      .map((n) => n[0])
+      .join("")
+      .slice(0, 2)
+      .toUpperCase();
+
+    const newPart = {
+      id: user._id || user.id,
+      name: user.name,
+      username: user.username || user.email?.split("@")[0] || "user",
+      avatar: user.avatar || "",
+      initials: userInitials,
+      role: "Participant",
+      isMuted: true,
+      isVideoOn: Boolean(user.avatar),
+      isHandRaised: false,
+      isSpeaking: false,
+    };
+
+    setParticipants((prev) => [...prev, newPart]);
+    toast.success(`${user.name} joined the call.`, "Participant Added 👥");
+  };
+
+  // ── Hand Raise & Speaker Queue ─────────────────────────────────────────────
   const toggleRaiseHand = () => {
     setIsHandRaised((prev) => {
       const next = !prev;
-      const userName = currentUser?.displayName || currentUser?.username || "You";
-
+      setParticipants((list) =>
+        list.map((p) => (p.id === "you" ? { ...p, isHandRaised: next } : p))
+      );
       if (next) {
-        toast.success("Hand raised! You've been placed in the speaker queue.", "Hand Raised ✋");
-        // Add user to participants list as hand raised
-        setParticipants((list) => {
-          const exists = list.some((p) => p.id === "you");
-          if (exists) {
-            return list.map((p) => (p.id === "you" ? { ...p, isHandRaised: true, handRaisedTime: "Just now" } : p));
-          }
-          return [
-            ...list,
-            {
-              id: "you",
-              name: `${userName} (You)`,
-              role: "Attendee",
-              avatar: userName.slice(0, 2).toUpperCase(),
-              avatarBg: "linear-gradient(135deg, #ec4899, #a855f7)",
-              isMuted: isMuted,
-              isVideoOn: isVideoOn,
-              isHandRaised: true,
-              isSpeaking: false,
-              handRaisedTime: "Just now",
-            },
-          ];
-        });
+        toast.success("Hand raised! Host will see your request.", "Hand Raised ✋");
       } else {
         toast.info("Hand lowered.", "Hand Lowered");
-        setParticipants((list) =>
-          list.map((p) => (p.id === "you" ? { ...p, isHandRaised: false, handRaisedTime: null } : p))
-        );
       }
       return next;
     });
   };
 
-  // ── Floating Reactions ──────────────────────────────────────────────────────
-  const triggerReaction = (emoji) => {
-    const id = Date.now() + Math.random();
-    const left = Math.floor(Math.random() * 60) + 20; // 20% to 80% width
-    const newReaction = { id, emoji, left };
-    setFloatingReactions((prev) => [...prev, newReaction]);
-
-    setTimeout(() => {
-      setFloatingReactions((prev) => prev.filter((r) => r.id !== id));
-    }, 2400);
-  };
-
-  // ── Chat Messaging ──────────────────────────────────────────────────────────
+  // ── Meeting Chat ───────────────────────────────────────────────────────────
   const handleSendChatMessage = (e) => {
     e.preventDefault();
-    if (!newChatMessage.trim()) return;
+    const text = newChatMessage.trim();
+    if (!text) return;
 
-    const senderName = currentUser?.displayName || currentUser?.username || "You";
-    const newMsg = {
-      id: "msg-" + Date.now(),
-      sender: senderName,
-      text: newChatMessage.trim(),
+    const msg = {
+      id: `msg-${Date.now()}`,
+      sender: currentUser?.name || "You",
+      text,
       time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-      isHost: false,
+      isYou: true,
     };
 
-    setChatMessages((prev) => [...prev, newMsg]);
+    setChatMessages((prev) => [...prev, msg]);
     setNewChatMessage("");
   };
 
-  // ── Canvas Marker Drawing System ────────────────────────────────────────────
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-
-    // Resize canvas to match display size
-    const resizeCanvas = () => {
-      const rect = canvas.getBoundingClientRect();
-      canvas.width = rect.width * window.devicePixelRatio;
-      canvas.height = rect.height * window.devicePixelRatio;
-      ctx.scale(window.devicePixelRatio, window.devicePixelRatio);
-      ctx.lineCap = "round";
-      ctx.lineJoin = "round";
+  // ── Floating Reactions ─────────────────────────────────────────────────────
+  const triggerReaction = (emoji) => {
+    const reactionObj = {
+      id: `react-${Date.now()}-${Math.random()}`,
+      emoji,
+      left: Math.random() * 80 + 10,
     };
+    setFloatingReactions((prev) => [...prev, reactionObj]);
+    setTimeout(() => {
+      setFloatingReactions((prev) => prev.filter((r) => r.id !== reactionObj.id));
+    }, 2500);
+  };
 
-    resizeCanvas();
-    window.addEventListener("resize", resizeCanvas);
-    return () => window.removeEventListener("resize", resizeCanvas);
-  }, [isMarkerActive, layoutMode]);
-
+  // ── Whiteboard Drawing Methods ─────────────────────────────────────────────
   const startDrawing = (e) => {
-    if (!isMarkerActive) return;
+    if (!isMarkerActive || !canvasRef.current) return;
     const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext("2d");
     const rect = canvas.getBoundingClientRect();
+    const ctx = canvas.getContext("2d");
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
 
-    isDrawingRef.current = true;
     ctx.beginPath();
-    ctx.moveTo(e.clientX - rect.left, e.clientY - rect.top);
+    ctx.moveTo(x, y);
+    isDrawingRef.current = true;
   };
 
   const draw = (e) => {
-    if (!isDrawingRef.current || !isMarkerActive) return;
+    if (!isDrawingRef.current || !canvasRef.current) return;
     const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext("2d");
     const rect = canvas.getBoundingClientRect();
+    const ctx = canvas.getContext("2d");
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
 
-    ctx.strokeStyle = isErasing ? "rgba(18, 21, 33, 1)" : markerColor;
+    ctx.strokeStyle = isErasing ? "#0b0914" : markerColor;
     ctx.lineWidth = isErasing ? markerSize * 4 : markerSize;
-    ctx.lineTo(e.clientX - rect.left, e.clientY - rect.top);
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.lineTo(x, y);
     ctx.stroke();
   };
 
   const stopDrawing = () => {
+    if (!canvasRef.current) return;
     isDrawingRef.current = false;
   };
 
   const clearCanvas = () => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext("2d");
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    toast.info("Whiteboard annotations cleared.", "Canvas Reset");
+    if (!canvasRef.current) return;
+    const ctx = canvasRef.current.getContext("2d");
+    ctx.clearRect(0, 0, canvasRef.current.width, canvasRef.current.height);
+    toast.info("Whiteboard cleared.", "Canvas Reset");
   };
 
-  // ── Join / Leave Meeting ────────────────────────────────────────────────────
-  const handleJoinSession = (session) => {
-    setCurrentMeeting(session);
-    setSessionState("in-meeting");
-    startCamera();
-    toast.success(`Connected to room: "${session.title}"`, "Meeting Joined 🚀");
+  const formatTimer = (totalSecs) => {
+    const mins = Math.floor(totalSecs / 60);
+    const secs = totalSecs % 60;
+    return `${mins.toString().padStart(2, "0")}:${secs.toString().padStart(2, "0")}`;
   };
 
-  const handleLeaveSession = async () => {
-    const confirmed = await toast.confirm({
-      title: "Leave Live Session",
-      message: "Are you sure you want to leave this live meeting room?",
-      confirmText: "Leave Session",
-      cancelText: "Stay in Call",
-      isDanger: true,
-    });
-
-    if (confirmed) {
-      stopCamera();
-      if (screenStreamRef.current) {
-        screenStreamRef.current.getTracks().forEach((t) => t.stop());
-      }
-      setIsScreenSharing(false);
-      setIsHandRaised(false);
-      setSessionState("lobby");
-      toast.info("You left the live session.", "Disconnected");
-    }
+  const getDocUrl = (rawPath) => {
+    if (!rawPath) return "";
+    if (rawPath.startsWith("http://") || rawPath.startsWith("https://")) return rawPath;
+    const origin = getActiveServerOrigin();
+    return `${origin}${rawPath.startsWith("/") ? "" : "/"}${rawPath}`;
   };
 
-  const speakerQueue = useMemo(() => {
-    return participants.filter((p) => p.isHandRaised);
-  }, [participants]);
-
-  // ── RENDER LOBBY / PRE-JOIN HUB ─────────────────────────────────────────────
+  // ═══════════════════════════════════════════════════════════════════════════
+  // 1. CLEAN LANDING / LOBBY (Start Meeting & Join Meeting Options)
+  // ═══════════════════════════════════════════════════════════════════════════
   if (sessionState === "lobby") {
     return (
-      <div className="live-lobby-page">
-        {/* ── Lobby Hero Header ─────────────────────────────── */}
-        <section className="live-lobby-hero">
-          <div className="live-lobby-hero-content">
-            <div className="live-lobby-pill">
-              <span className="live-pulsing-dot" />
-              <span>LIVE VIRTUAL STAGE &amp; QUEUE HUB</span>
+      <div className="meet-clean-lobby">
+        {/* Header */}
+        <div className="clean-lobby-header">
+          <div>
+            <h1>Live Video Meetings</h1>
+            <p>Connect instantly with real workspace members, share screens, and collaborate seamlessly.</p>
+          </div>
+        </div>
+
+        {/* Primary Action Cards */}
+        <div className="clean-actions-grid">
+          {/* Card 1: Start Instant Meeting */}
+          <div className="action-card card-start" onClick={() => startInstantMeeting()}>
+            <div className="card-icon-bubble icon-start">📹</div>
+            <div className="card-text">
+              <h3>Start Instant Meeting</h3>
+              <p>Create a live video meeting and invite your team with a single click.</p>
             </div>
+            <button type="button" className="btn-card-launch btn-launch-start">
+              Start Meeting ↗
+            </button>
+          </div>
 
-            <h1 className="live-lobby-title">Live Sessions &amp; Speaker Queue</h1>
-            <p className="live-lobby-desc">
-              Join interactive video masterclasses, multi-participant roundtables, screen-sharing work sessions, and real-time 1-on-1 speaker queues.
-            </p>
-
-            {/* Quick Join Bar */}
-            <div className="live-quick-join-wrap">
+          {/* Card 2: Join Meeting with Code */}
+          <div className="action-card card-join">
+            <div className="card-icon-bubble icon-join">🔗</div>
+            <div className="card-text">
+              <h3>Join a Meeting</h3>
+              <p>Enter a meeting code or link shared with you.</p>
+            </div>
+            <div className="clean-code-input-row" onClick={(e) => e.stopPropagation()}>
               <input
                 type="text"
-                className="live-quick-join-input"
-                placeholder="Enter Meeting Code (e.g. SYNC-8921)..."
+                placeholder="Enter Code (e.g. MEET-9182)"
                 value={joinCodeInput}
-                onChange={(e) => setJoinCodeInput(e.target.value.toUpperCase())}
+                onChange={(e) => setJoinCodeInput(e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && handleJoinByCode()}
               />
               <button
                 type="button"
-                className="live-quick-join-btn"
-                onClick={() => {
-                  if (!joinCodeInput.trim()) {
-                    toast.warning("Please enter a valid meeting code", "Code Required");
-                    return;
-                  }
-                  handleJoinSession({
-                    id: "custom-" + joinCodeInput,
-                    title: `Session Room [${joinCodeInput}]`,
-                    host: "Live Room",
-                    participantsCount: 1,
-                    maxCapacity: 50,
-                    isLiveNow: true,
-                    code: joinCodeInput,
-                  });
-                }}
+                className="btn-card-launch btn-launch-join"
+                disabled={!joinCodeInput.trim()}
+                onClick={handleJoinByCode}
               >
-                <span>Join Meeting</span>
-                <span>➔</span>
+                Join
               </button>
             </div>
           </div>
 
-          <div className="live-lobby-stats-card">
-            <div className="live-stat-box">
-              <span className="live-stat-val">HD 1080p</span>
-              <span className="live-stat-label">Ultra-Low Latency</span>
+          {/* Card 3: Schedule Meeting */}
+          <div className="action-card card-schedule" onClick={() => setShowScheduleModal(true)}>
+            <div className="card-icon-bubble icon-schedule">📅</div>
+            <div className="card-text">
+              <h3>Schedule for Later</h3>
+              <p>Plan ahead and create a calendar meeting room code.</p>
             </div>
-            <div className="live-stat-divider" />
-            <div className="live-stat-box">
-              <span className="live-stat-val">2 Active</span>
-              <span className="live-stat-label">Live Stage Rooms</span>
-            </div>
-            <div className="live-stat-divider" />
-            <div className="live-stat-box">
-              <span className="live-stat-val">7 In Queue</span>
-              <span className="live-stat-label">Total Hand Raises</span>
-            </div>
-          </div>
-        </section>
-
-        {/* ── Active & Scheduled Sessions Grid ────────────────── */}
-        <section className="live-sessions-catalog">
-          <div className="live-catalog-header">
-            <h3>
-              Active Rooms &amp; Stage Sessions
-              <span className="live-catalog-count">({SCHEDULED_SESSIONS.length})</span>
-            </h3>
-
-            <button
-              type="button"
-              className="live-create-room-btn"
-              onClick={() => {
-                const newCode = "MEET-" + Math.floor(1000 + Math.random() * 9000);
-                handleJoinSession({
-                  id: "instant-" + Date.now(),
-                  title: `${currentUser?.displayName || "My"} Instant Workspace Room`,
-                  host: currentUser?.displayName || currentUser?.username || "You",
-                  participantsCount: 1,
-                  maxCapacity: 50,
-                  isLiveNow: true,
-                  code: newCode,
-                });
-              }}
-            >
-              <span>+ Start Instant Meeting</span>
+            <button type="button" className="btn-card-launch btn-launch-schedule">
+              Schedule ↗
             </button>
           </div>
+        </div>
 
-          <div className="live-rooms-grid">
-            {SCHEDULED_SESSIONS.map((session) => (
-              <div key={session.id} className="live-room-card">
-                <div className="live-room-card-header">
-                  {session.isLiveNow ? (
-                    <span className="live-badge-now">
-                      <span className="live-pulsing-dot small" />
-                      LIVE NOW
-                    </span>
-                  ) : (
-                    <span className="live-badge-scheduled">⏱️ {session.startsIn}</span>
-                  )}
-                  <span className="live-room-code">{session.code}</span>
+        {/* Meeting Rooms Catalog */}
+        <div className="clean-rooms-section">
+          <div className="rooms-section-header">
+            <h3>Your Meeting Rooms</h3>
+            <span>{myMeetings.length} Available</span>
+          </div>
+
+          {myMeetings.length === 0 ? (
+            <div className="empty-rooms-note">
+              <p>No meeting rooms created yet. Click "Start Instant Meeting" above to begin!</p>
+            </div>
+          ) : (
+            <div className="rooms-grid">
+              {myMeetings.map((meeting) => (
+                <div key={meeting.id} className="room-card">
+                  <div className="room-card-top">
+                    <span className="room-badge">{meeting.code}</span>
+                    <button
+                      type="button"
+                      className="btn-delete-room"
+                      onClick={() => deleteMeeting(meeting.id)}
+                      title="Delete Room"
+                    >
+                      ✕
+                    </button>
+                  </div>
+                  <h4 className="room-title">{meeting.title}</h4>
+                  <span className="room-host">Host: {meeting.hostName}</span>
+                  <div className="room-card-actions">
+                    <button
+                      type="button"
+                      className="btn-room-copy"
+                      onClick={() => copyInviteLink(meeting.code)}
+                      title="Copy Invite Link"
+                    >
+                      📋 Copy Link
+                    </button>
+                    <button
+                      type="button"
+                      className="btn-room-enter"
+                      onClick={() => joinMeetingRoom(meeting)}
+                    >
+                      Enter Room ↗
+                    </button>
+                  </div>
                 </div>
+              ))}
+            </div>
+          )}
+        </div>
 
-                <h4 className="live-room-title">{session.title}</h4>
-
-                <div className="live-room-meta">
-                  <div className="live-meta-item">
-                    <span>Host:</span>
-                    <strong>{session.host}</strong>
-                  </div>
-                  <div className="live-meta-item">
-                    <span>Participants:</span>
-                    <strong>{session.participantsCount} / {session.maxCapacity}</strong>
-                  </div>
-                  <div className="live-meta-item">
-                    <span>Speaker Queue:</span>
-                    <strong>{session.queueCount} in line</strong>
-                  </div>
-                </div>
-
-                <div className="live-room-footer">
-                  <span className="live-room-cat">{session.category}</span>
+        {/* Schedule Modal */}
+        {showScheduleModal && (
+          <div className="meet-modal-overlay" onClick={() => setShowScheduleModal(false)}>
+            <div className="meet-modal-content" onClick={(e) => e.stopPropagation()}>
+              <div className="meet-modal-header">
+                <h3>📅 Schedule Meeting</h3>
+                <button
+                  type="button"
+                  className="btn-close-modal"
+                  onClick={() => setShowScheduleModal(false)}
+                >
+                  ✕
+                </button>
+              </div>
+              <form onSubmit={handleScheduleSubmit} className="meet-schedule-form">
+                <label>
+                  <span>Meeting Title / Topic</span>
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g. Weekly Engineering Sync"
+                    value={scheduleTitle}
+                    onChange={(e) => setScheduleTitle(e.target.value)}
+                  />
+                </label>
+                <label>
+                  <span>Date & Time (Optional)</span>
+                  <input
+                    type="datetime-local"
+                    value={scheduleDateTime}
+                    onChange={(e) => setScheduleDateTime(e.target.value)}
+                  />
+                </label>
+                <div className="meet-modal-actions">
                   <button
                     type="button"
-                    className="live-join-stage-btn"
-                    onClick={() => handleJoinSession(session)}
+                    className="btn-cancel"
+                    onClick={() => setShowScheduleModal(false)}
                   >
-                    <span>{session.isLiveNow ? "Join Stage Room" : "Enter Waiting Room"}</span>
-                    <span>➔</span>
+                    Cancel
+                  </button>
+                  <button type="submit" className="btn-confirm-schedule">
+                    Create Meeting
                   </button>
                 </div>
-              </div>
-            ))}
+              </form>
+            </div>
           </div>
-        </section>
+        )}
       </div>
     );
   }
 
-  // ── RENDER ACTIVE IN-MEETING STAGE PLATFORM ──────────────────────────────────
+  // ═══════════════════════════════════════════════════════════════════════════
+  // 2. IN-MEETING VIEW (Google Meet & Zoom Full Stage)
+  // ═══════════════════════════════════════════════════════════════════════════
   return (
-    <div className="live-meeting-container">
-      {/* ── Floating Reaction Particles ────────────────────── */}
-      <div className="live-floating-reactions-container">
-        {floatingReactions.map((r) => (
-          <div
-            key={r.id}
-            className="live-floating-reaction"
-            style={{ left: `${r.left}%` }}
-          >
-            {r.emoji}
+    <div className="meet-in-session-container">
+      {/* Top Bar */}
+      <div className="meet-top-bar">
+        <div className="meet-top-left">
+          <div className="live-indicator">
+            <span className="live-pulse"></span>
+            LIVE
           </div>
-        ))}
-      </div>
-
-      {/* ── Meeting Top Bar ─────────────────────────────────── */}
-      <header className="live-meeting-header">
-        <div className="live-header-left">
-          <div className="live-status-pill">
-            <span className="live-pulsing-dot" />
-            <span>LIVE</span>
+          <h2 className="meet-title">{activeMeeting?.title || "Workspace Meeting"}</h2>
+          <div className="meet-room-code-badge" onClick={() => copyInviteLink(activeMeeting?.code)}>
+            <span>Room ID: {activeMeeting?.code}</span>
+            <span className="copy-icon">📋</span>
           </div>
-
-          <div className="live-meeting-info">
-            <h2 className="live-meeting-name">{currentMeeting.title}</h2>
-            <div className="live-meeting-meta-row">
-              <span className="live-timer-badge">⏱️ {formatTimer(meetingSeconds)}</span>
-              <span className="live-room-code-tag">Room ID: {currentMeeting.code}</span>
-              <button
-                type="button"
-                className="live-copy-link-btn"
-                onClick={() => {
-                  if (navigator.clipboard) {
-                    navigator.clipboard.writeText(`${window.location.origin}/meet/${currentMeeting.code}`);
-                    toast.success("Meeting invite link copied!", "Link Copied");
-                  }
-                }}
-              >
-                📋 Copy Invite
-              </button>
-            </div>
-          </div>
+          <div className="meet-timer">⏱️ {formatTimer(meetingSeconds)}</div>
         </div>
 
-        <div className="live-header-right">
-          {/* Layout Mode Toggles */}
-          <div className="live-layout-toggles">
-            <button
-              type="button"
-              className={`live-layout-btn ${layoutMode === "stage" ? "active" : ""}`}
-              onClick={() => setLayoutMode("stage")}
-              title="Stage Spotlight Mode"
-            >
-              🖥️ Stage
-            </button>
-            <button
-              type="button"
-              className={`live-layout-btn ${layoutMode === "grid" ? "active" : ""}`}
-              onClick={() => setLayoutMode("grid")}
-              title="Grid View Mode"
-            >
-              ▦ Grid
-            </button>
-            <button
-              type="button"
-              className={`live-layout-btn ${layoutMode === "whiteboard" ? "active" : ""}`}
-              onClick={() => {
-                setLayoutMode("whiteboard");
-                setIsMarkerActive(true);
-              }}
-              title="Interactive Whiteboard"
-            >
-              🎨 Board
-            </button>
-          </div>
-
-          {/* Leave Button */}
+        <div className="meet-top-right">
           <button
             type="button"
-            className="live-leave-call-btn"
-            onClick={handleLeaveSession}
+            className={`btn-layout-toggle ${layoutMode === "grid" ? "active" : ""}`}
+            onClick={() => setLayoutMode("grid")}
+            title="Grid View"
           >
-            Leave Session
+            🔲 Grid
+          </button>
+          <button
+            type="button"
+            className={`btn-layout-toggle ${layoutMode === "stage" ? "active" : ""}`}
+            onClick={() => setLayoutMode("stage")}
+            title="Speaker Spotlight"
+          >
+            🎯 Speaker
+          </button>
+          <button
+            type="button"
+            className={`btn-layout-toggle ${layoutMode === "whiteboard" ? "active" : ""}`}
+            onClick={() => setLayoutMode(layoutMode === "whiteboard" ? "grid" : "whiteboard")}
+            title="Interactive Whiteboard"
+          >
+            🎨 Whiteboard
+          </button>
+          <button
+            type="button"
+            className="btn-invite-members"
+            onClick={() => setShowInviteModal(true)}
+          >
+            ➕ Add People
           </button>
         </div>
-      </header>
+      </div>
 
-      {/* ── Main Stage & Drawers Layout ─────────────────────── */}
-      <div className="live-main-viewport">
-        {/* ── Video Stage Area ──────────────────────────────── */}
-        <main className={`live-stage-area mode-${layoutMode}`}>
-          {/* Canvas Whiteboard Annotation Overlay */}
-          <canvas
-            ref={canvasRef}
-            className={`live-marker-canvas ${isMarkerActive ? "active" : ""}`}
-            onMouseDown={startDrawing}
-            onMouseMove={draw}
-            onMouseUp={stopDrawing}
-            onMouseLeave={stopDrawing}
-          />
+      {/* Main Stage */}
+      <div className="meet-main-stage">
+        {/* Floating Reactions */}
+        <div className="floating-reactions-layer">
+          {floatingReactions.map((r) => (
+            <div key={r.id} className="floating-emoji" style={{ left: `${r.left}%` }}>
+              {r.emoji}
+            </div>
+          ))}
+        </div>
 
-          {/* Marker Toolbar (When Marker is Active) */}
-          {isMarkerActive && (
-            <div className="live-marker-toolbar">
-              <div className="live-marker-tools">
-                <button
-                  type="button"
-                  className={`live-marker-tool-btn ${!isErasing ? "active" : ""}`}
-                  onClick={() => setIsErasing(false)}
-                >
-                  ✏️ Pen
-                </button>
-                <button
-                  type="button"
-                  className={`live-marker-tool-btn ${isErasing ? "active" : ""}`}
-                  onClick={() => setIsErasing(true)}
-                >
-                  🧹 Eraser
-                </button>
-              </div>
-
-              {!isErasing && (
-                <div className="live-color-palette">
-                  {["#ec4899", "#a855f7", "#06b6d4", "#22c55e", "#f59e0b", "#ffffff"].map((c) => (
-                    <button
-                      key={c}
-                      type="button"
-                      className={`live-color-dot ${markerColor === c ? "active" : ""}`}
-                      style={{ background: c }}
-                      onClick={() => setMarkerColor(c)}
-                    />
-                  ))}
-                </div>
-              )}
-
-              <div className="live-size-picker">
-                {[2, 5, 10, 20].map((sz) => (
-                  <button
-                    key={sz}
-                    type="button"
-                    className={`live-size-btn ${markerSize === sz ? "active" : ""}`}
-                    onClick={() => setMarkerSize(sz)}
-                  >
-                    {sz}px
-                  </button>
-                ))}
-              </div>
-
+        {/* Whiteboard Mode */}
+        {layoutMode === "whiteboard" ? (
+          <div className="meet-whiteboard-stage">
+            <div className="whiteboard-toolbar">
               <button
                 type="button"
-                className="live-clear-board-btn"
-                onClick={clearCanvas}
+                className={`wb-tool ${!isErasing && isMarkerActive ? "active" : ""}`}
+                onClick={() => {
+                  setIsMarkerActive(true);
+                  setIsErasing(false);
+                }}
               >
-                Clear Board
+                ✏️ Pen
+              </button>
+              <button
+                type="button"
+                className={`wb-tool ${isErasing ? "active" : ""}`}
+                onClick={() => {
+                  setIsErasing(true);
+                  setIsMarkerActive(true);
+                }}
+              >
+                🧹 Eraser
+              </button>
+              <input
+                type="color"
+                value={markerColor}
+                onChange={(e) => setMarkerColor(e.target.value)}
+                title="Color Picker"
+                className="wb-color-picker"
+              />
+              <button type="button" className="wb-tool btn-clear-wb" onClick={clearCanvas}>
+                🗑️ Clear Board
               </button>
             </div>
-          )}
-
-          {/* ── Presentation / Stage Main Tile ────────────────── */}
-          {layoutMode === "stage" && (
-            <div className="live-spotlight-display">
-              {isScreenSharing ? (
-                <div className="live-screenshare-stage">
-                  <video
-                    ref={screenShareVideoRef}
-                    autoPlay
-                    playsInline
-                    className="live-screenshare-video"
-                  />
-                  <div className="live-screenshare-banner">
-                    <span>🖥️ You are sharing your screen</span>
-                  </div>
-                </div>
-              ) : (
-                <div className="live-speaker-spotlight">
-                  <div className="live-spotlight-avatar-box">
-                    <div className="live-spotlight-avatar">AS</div>
-                    <div className="live-speaking-pulse" />
-                  </div>
-                  <div className="live-spotlight-caption">
-                    <h3>Alex Sterling (Host)</h3>
-                    <span>Presenting: "Architecture & Multi-Agent Workflows"</span>
-                  </div>
-                </div>
-              )}
+            <canvas
+              ref={canvasRef}
+              width={1200}
+              height={700}
+              onMouseDown={startDrawing}
+              onMouseMove={draw}
+              onMouseUp={stopDrawing}
+              onMouseLeave={stopDrawing}
+              className="whiteboard-canvas"
+            />
+          </div>
+        ) : isScreenSharing ? (
+          /* Screen Sharing View */
+          <div className="meet-screenshare-stage">
+            <div className="screenshare-main-view">
+              <video
+                ref={screenShareVideoRef}
+                autoPlay
+                playsInline
+                className="screen-video-element"
+              />
+              <div className="presenter-badge">🖥️ You are presenting your screen</div>
             </div>
-          )}
-
-          {/* ── Whiteboard Dedicated Canvas Stage ──────────────── */}
-          {layoutMode === "whiteboard" && (
-            <div className="live-whiteboard-stage">
-              <div className="live-whiteboard-watermark">
-                🎨 Interactive Live Whiteboard &amp; Annotations
-              </div>
+            <div className="screenshare-filmstrip">
+              {participants.map((p) => (
+                <div key={p.id} className="filmstrip-tile">
+                  <div className="tile-avatar">
+                    {p.avatar ? (
+                      <img src={getDocUrl(p.avatar)} alt={p.name} />
+                    ) : (
+                      <span>{p.initials || p.name.slice(0, 2).toUpperCase()}</span>
+                    )}
+                  </div>
+                  <span className="tile-name">{p.name}</span>
+                </div>
+              ))}
             </div>
-          )}
+          </div>
+        ) : (
+          /* Normal Grid View */
+          <div className={`meet-video-grid grid-count-${Math.min(participants.length, 6)}`}>
+            {participants.map((p) => {
+              const isYou = p.id === "you";
+              return (
+                <div
+                  key={p.id}
+                  className={`video-tile ${isYou ? "tile-you" : ""} ${p.isHandRaised ? "hand-raised" : ""} ${p.id === activeSpeakerId ? "active-speaker" : ""}`}
+                  onClick={() => setActiveSpeakerId(p.id)}
+                >
+                  {isYou && isVideoOn ? (
+                    <video
+                      ref={localVideoRef}
+                      autoPlay
+                      playsInline
+                      muted
+                      className="tile-video-element"
+                    />
+                  ) : p.avatar ? (
+                    <div className="tile-avatar-view">
+                      <img src={getDocUrl(p.avatar)} alt={p.name} />
+                    </div>
+                  ) : (
+                    <div className="tile-avatar-view">
+                      <div className="tile-initials">{p.initials || p.name.slice(0, 2).toUpperCase()}</div>
+                    </div>
+                  )}
 
-          {/* ── Participant Video Strip / Grid ─────────────────── */}
-          <div className={`live-participants-grid ${layoutMode}`}>
-            {/* Local User Preview Tile */}
-            <div className={`live-video-tile is-local ${isHandRaised ? "hand-raised" : ""}`}>
-              {isVideoOn ? (
-                <video
-                  ref={localVideoRef}
-                  autoPlay
-                  playsInline
-                  muted
-                  className="live-camera-feed"
-                />
-              ) : (
-                <div className="live-avatar-placeholder" style={{ background: "linear-gradient(135deg, #ec4899, #a855f7)" }}>
-                  {(currentUser?.displayName || currentUser?.username || "You").slice(0, 2).toUpperCase()}
-                </div>
-              )}
-
-              <div className="live-tile-overlay">
-                <div className="live-tile-name">
-                  {currentUser?.displayName || currentUser?.username || "You"} (You)
-                </div>
-                <div className="live-tile-status-icons">
-                  {isHandRaised && <span className="live-tile-hand">✋ In Queue</span>}
-                  <span className={`live-tile-mic ${isMuted ? "muted" : "live"}`}>
-                    {isMuted ? "🔇" : "🎤"}
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            {/* Remote Participants Tiles */}
-            {participants.map((p) => (
-              <div
-                key={p.id}
-                className={`live-video-tile ${p.isSpeaking ? "is-speaking" : ""} ${p.isHandRaised ? "hand-raised" : ""}`}
-              >
-                {p.isVideoOn ? (
-                  <div className="live-mock-video-bg">
-                    <div className="live-avatar-placeholder small" style={{ background: p.avatarBg }}>
-                      {p.avatar}
+                  {/* Tile Overlay Badges */}
+                  <div className="tile-info-bar">
+                    <span className="tile-participant-name">
+                      {p.name} {isYou ? "(You)" : ""}
+                    </span>
+                    <div className="tile-status-icons">
+                      {p.isHandRaised && <span className="hand-icon-badge">✋</span>}
+                      {p.isMuted || (isYou && isMuted) ? (
+                        <span className="mic-badge muted">🔇</span>
+                      ) : (
+                        <span className="mic-badge active">🎙️</span>
+                      )}
                     </div>
                   </div>
-                ) : (
-                  <div className="live-avatar-placeholder" style={{ background: p.avatarBg }}>
-                    {p.avatar}
-                  </div>
-                )}
-
-                <div className="live-tile-overlay">
-                  <div className="live-tile-name">
-                    {p.name} {p.role === "Host" && <span className="host-badge">HOST</span>}
-                  </div>
-                  <div className="live-tile-status-icons">
-                    {p.isHandRaised && <span className="live-tile-hand">✋ #{speakerQueue.findIndex((q) => q.id === p.id) + 1}</span>}
-                    <span className={`live-tile-mic ${p.isMuted ? "muted" : "live"}`}>
-                      {p.isMuted ? "🔇" : "🎤"}
-                    </span>
-                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
-        </main>
+        )}
 
-        {/* ── Side Drawers (Chat, Queue, Participants) ──────── */}
+        {/* Sidebar Drawers */}
         {activeDrawer && (
-          <aside className="live-side-drawer">
-            {/* Drawer Tabs */}
-            <div className="live-drawer-tabs">
+          <div className="meet-sidebar-drawer">
+            <div className="drawer-header">
+              <h3>
+                {activeDrawer === "chat" && "💬 In-Call Chat"}
+                {activeDrawer === "participants" && `👥 Participants (${participants.length})`}
+                {activeDrawer === "queue" && "✋ Speaker Queue"}
+              </h3>
               <button
                 type="button"
-                className={`live-tab-btn ${activeDrawer === "chat" ? "active" : ""}`}
-                onClick={() => setActiveDrawer("chat")}
-              >
-                💬 Chat ({chatMessages.length})
-              </button>
-              <button
-                type="button"
-                className={`live-tab-btn ${activeDrawer === "queue" ? "active" : ""}`}
-                onClick={() => setActiveDrawer("queue")}
-              >
-                ✋ Queue ({speakerQueue.length})
-              </button>
-              <button
-                type="button"
-                className={`live-tab-btn ${activeDrawer === "participants" ? "active" : ""}`}
-                onClick={() => setActiveDrawer("participants")}
-              >
-                👥 ({participants.length + 1})
-              </button>
-              <button
-                type="button"
-                className="live-drawer-close"
+                className="btn-close-drawer"
                 onClick={() => setActiveDrawer(null)}
               >
                 ✕
               </button>
             </div>
 
-            {/* ── Chat Tab Content ────────────────────────────── */}
+            {/* Chat Tab */}
             {activeDrawer === "chat" && (
-              <div className="live-chat-panel">
-                <div className="live-chat-messages">
-                  {chatMessages.map((msg) => (
-                    <div key={msg.id} className="live-chat-msg-item">
-                      <div className="live-msg-header">
-                        <strong>{msg.sender}</strong>
-                        {msg.isHost && <span className="host-badge">HOST</span>}
-                        <small>{msg.time}</small>
-                      </div>
-                      <p className="live-msg-body">{msg.text}</p>
+              <div className="drawer-chat-content">
+                <div className="drawer-messages-list">
+                  {chatMessages.length === 0 ? (
+                    <div className="empty-chat-note">
+                      <p>No messages yet. Send a message to everyone in the call!</p>
                     </div>
-                  ))}
+                  ) : (
+                    chatMessages.map((msg) => (
+                      <div
+                        key={msg.id}
+                        className={`chat-bubble ${msg.isYou ? "bubble-you" : "bubble-them"}`}
+                      >
+                        <div className="bubble-header">
+                          <strong>{msg.sender}</strong>
+                          <span>{msg.time}</span>
+                        </div>
+                        <p>{msg.text}</p>
+                      </div>
+                    ))
+                  )}
                 </div>
-
-                <form className="live-chat-input-bar" onSubmit={handleSendChatMessage}>
+                <form onSubmit={handleSendChatMessage} className="drawer-chat-input-bar">
                   <input
                     type="text"
                     placeholder="Send a message to everyone..."
                     value={newChatMessage}
                     onChange={(e) => setNewChatMessage(e.target.value)}
                   />
-                  <button type="submit" className="live-chat-send-btn">
+                  <button type="submit" disabled={!newChatMessage.trim()}>
                     ➤
                   </button>
                 </form>
               </div>
             )}
 
-            {/* ── Speaker Queue Tab Content ───────────────────── */}
-            {activeDrawer === "queue" && (
-              <div className="live-queue-panel">
-                <div className="live-queue-header-box">
-                  <h4>✋ Speaker Queue &amp; Hand Raises</h4>
-                  <p>Participants in line to speak or present on stage.</p>
-                </div>
-
-                {speakerQueue.length === 0 ? (
-                  <div className="live-queue-empty">
-                    <span>✨</span>
-                    <p>No hands raised right now.</p>
-                    <button
-                      type="button"
-                      className="live-raise-hand-action-btn"
-                      onClick={toggleRaiseHand}
-                    >
-                      {isHandRaised ? "Lower Hand" : "✋ Raise Your Hand"}
-                    </button>
-                  </div>
-                ) : (
-                  <div className="live-queue-list">
-                    {speakerQueue.map((item, index) => (
-                      <div key={item.id} className="live-queue-item">
-                        <div className="live-queue-pos">#{index + 1}</div>
-                        <div className="live-queue-avatar" style={{ background: item.avatarBg }}>
-                          {item.avatar}
-                        </div>
-                        <div className="live-queue-details">
-                          <strong>{item.name}</strong>
-                          <small>Waiting: {item.handRaisedTime || "Just now"}</small>
-                        </div>
-                        <div className="live-queue-actions">
-                          <button
-                            type="button"
-                            className="live-grant-mic-btn"
-                            onClick={() => toast.success(`Granted mic to ${item.name}!`, "Stage Access")}
-                          >
-                            Grant Mic
-                          </button>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* ── Participants Tab Content ────────────────────── */}
+            {/* Participants Tab */}
             {activeDrawer === "participants" && (
-              <div className="live-participants-panel">
-                <div className="live-participants-list">
-                  {/* You */}
-                  <div className="live-participant-row">
-                    <div className="live-queue-avatar" style={{ background: "linear-gradient(135deg, #ec4899, #a855f7)" }}>
-                      {(currentUser?.displayName || currentUser?.username || "You").slice(0, 2).toUpperCase()}
-                    </div>
-                    <div className="live-part-info">
-                      <strong>{currentUser?.displayName || currentUser?.username || "You"} (You)</strong>
-                      <small>{isVideoOn ? "📹 Video Live" : "📷 Video Off"}</small>
-                    </div>
-                    <div className="live-part-status">
-                      <span>{isMuted ? "🔇" : "🎤"}</span>
-                    </div>
-                  </div>
-
-                  {/* Others */}
+              <div className="drawer-participants-content">
+                <button
+                  type="button"
+                  className="btn-drawer-invite"
+                  onClick={() => setShowInviteModal(true)}
+                >
+                  ➕ Invite Workspace Members
+                </button>
+                <div className="participants-list">
                   {participants.map((p) => (
-                    <div key={p.id} className="live-participant-row">
-                      <div className="live-queue-avatar" style={{ background: p.avatarBg }}>
-                        {p.avatar}
+                    <div key={p.id} className="participant-item">
+                      <div className="part-avatar">
+                        {p.avatar ? (
+                          <img src={getDocUrl(p.avatar)} alt={p.name} />
+                        ) : (
+                          <span>{p.initials || p.name.slice(0, 2).toUpperCase()}</span>
+                        )}
                       </div>
-                      <div className="live-part-info">
+                      <div className="part-meta">
                         <strong>{p.name}</strong>
-                        <small>{p.role}</small>
+                        <span>@{p.username}</span>
                       </div>
-                      <div className="live-part-status">
+                      <div className="part-controls">
                         {p.isHandRaised && <span>✋</span>}
-                        <span>{p.isMuted ? "🔇" : "🎤"}</span>
+                        {p.isMuted ? <span>🔇</span> : <span>🎙️</span>}
                       </div>
                     </div>
                   ))}
                 </div>
               </div>
             )}
-          </aside>
+
+            {/* Speaker Queue Tab */}
+            {activeDrawer === "queue" && (
+              <div className="drawer-queue-content">
+                {participants.filter((p) => p.isHandRaised).length === 0 ? (
+                  <div className="empty-queue-note">
+                    <p>No hands raised right now.</p>
+                  </div>
+                ) : (
+                  <div className="queue-list">
+                    {participants
+                      .filter((p) => p.isHandRaised)
+                      .map((p, idx) => (
+                        <div key={p.id} className="queue-item">
+                          <span className="queue-rank">#{idx + 1}</span>
+                          <div className="queue-user-info">
+                            <strong>{p.name}</strong>
+                            <span>Requested to speak</span>
+                          </div>
+                          <button
+                            type="button"
+                            className="btn-lower-hand"
+                            onClick={() => {
+                              setParticipants((list) =>
+                                list.map((item) =>
+                                  item.id === p.id ? { ...item, isHandRaised: false } : item
+                                )
+                              );
+                              if (p.id === "you") setIsHandRaised(false);
+                            }}
+                          >
+                            Lower Hand
+                          </button>
+                        </div>
+                      ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
         )}
       </div>
 
-      {/* ── Bottom Meeting Control Dock ─────────────────────── */}
-      <footer className="live-control-dock">
-        <div className="live-control-group main-controls">
-          {/* Mute Mic */}
+      {/* Bottom Control Bar */}
+      <div className="meet-bottom-bar">
+        {/* Left Info */}
+        <div className="bar-left-info">
+          <span className="bar-meeting-title">{activeMeeting?.title}</span>
+        </div>
+
+        {/* Center Controls */}
+        <div className="bar-center-controls">
           <button
             type="button"
-            className={`live-dock-btn ${isMuted ? "is-off" : "is-active"}`}
+            className={`btn-control-icon ${isMuted ? "btn-danger" : "btn-normal"}`}
             onClick={toggleMic}
             title={isMuted ? "Unmute Microphone" : "Mute Microphone"}
           >
-            <span className="live-dock-icon">{isMuted ? "🔇" : "🎤"}</span>
-            <span className="live-dock-lbl">{isMuted ? "Unmute" : "Mute"}</span>
+            {isMuted ? "🔇" : "🎙️"}
+            <span className="btn-label">{isMuted ? "Unmute" : "Mute"}</span>
           </button>
 
-          {/* Toggle Camera */}
           <button
             type="button"
-            className={`live-dock-btn ${!isVideoOn ? "is-off" : "is-active"}`}
+            className={`btn-control-icon ${!isVideoOn ? "btn-danger" : "btn-normal"}`}
             onClick={toggleCamera}
-            title={isVideoOn ? "Stop Video" : "Start Video"}
+            title={isVideoOn ? "Turn Camera Off" : "Turn Camera On"}
           >
-            <span className="live-dock-icon">{isVideoOn ? "📹" : "📷"}</span>
-            <span className="live-dock-lbl">{isVideoOn ? "Stop Video" : "Start Video"}</span>
+            {isVideoOn ? "📹" : "🚫"}
+            <span className="btn-label">{isVideoOn ? "Stop Video" : "Start Video"}</span>
           </button>
 
-          {/* Share Screen */}
           <button
             type="button"
-            className={`live-dock-btn ${isScreenSharing ? "is-active-share" : ""}`}
+            className={`btn-control-icon ${isScreenSharing ? "btn-active" : "btn-normal"}`}
             onClick={toggleScreenShare}
-            title={isScreenSharing ? "Stop Sharing" : "Share Screen"}
+            title="Share Screen"
           >
-            <span className="live-dock-icon">🖥️</span>
-            <span className="live-dock-lbl">{isScreenSharing ? "Stop Share" : "Share Screen"}</span>
+            🖥️
+            <span className="btn-label">{isScreenSharing ? "Stop Share" : "Share"}</span>
           </button>
 
-          {/* Marker & Whiteboard */}
           <button
             type="button"
-            className={`live-dock-btn ${isMarkerActive ? "is-active-marker" : ""}`}
-            onClick={() => {
-              setIsMarkerActive((prev) => !prev);
-              if (!isMarkerActive) {
-                toast.success("Marker annotation mode enabled! Draw anywhere on stage.", "Marker Active ✏️");
-              }
-            }}
-            title="Marker & Annotations"
-          >
-            <span className="live-dock-icon">✏️</span>
-            <span className="live-dock-lbl">Marker</span>
-          </button>
-
-          {/* Raise Hand */}
-          <button
-            type="button"
-            className={`live-dock-btn ${isHandRaised ? "is-active-hand" : ""}`}
+            className={`btn-control-icon ${isHandRaised ? "btn-active" : "btn-normal"}`}
             onClick={toggleRaiseHand}
-            title={isHandRaised ? "Lower Hand" : "Raise Hand"}
+            title="Raise / Lower Hand"
           >
-            <span className="live-dock-icon">✋</span>
-            <span className="live-dock-lbl">{isHandRaised ? "Lower Hand" : "Raise Hand"}</span>
+            ✋
+            <span className="btn-label">{isHandRaised ? "Lower Hand" : "Raise Hand"}</span>
+          </button>
+
+          <button
+            type="button"
+            className={`btn-control-icon ${layoutMode === "whiteboard" ? "btn-active" : "btn-normal"}`}
+            onClick={() => setLayoutMode(layoutMode === "whiteboard" ? "grid" : "whiteboard")}
+            title="Toggle Whiteboard"
+          >
+            🎨
+            <span className="btn-label">Board</span>
+          </button>
+
+          {/* Quick Reactions */}
+          <div className="reactions-tray">
+            {REACTION_EMOJIS.map((emoji) => (
+              <button
+                key={emoji}
+                type="button"
+                className="btn-reaction-emoji"
+                onClick={() => triggerReaction(emoji)}
+              >
+                {emoji}
+              </button>
+            ))}
+          </div>
+
+          <button
+            type="button"
+            className="btn-control-icon btn-end-call"
+            onClick={handleLeaveMeeting}
+            title="Leave Meeting"
+          >
+            📞
+            <span className="btn-label">Leave</span>
           </button>
         </div>
 
-        {/* Reaction Bar */}
-        <div className="live-reactions-dock">
-          {REACTION_EMOJIS.map((emoji) => (
-            <button
-              key={emoji}
-              type="button"
-              className="live-reaction-btn"
-              onClick={() => triggerReaction(emoji)}
-              title={`React with ${emoji}`}
-            >
-              {emoji}
-            </button>
-          ))}
-        </div>
-
-        {/* Drawer Toggles */}
-        <div className="live-control-group side-controls">
+        {/* Right Drawer Toggles */}
+        <div className="bar-right-controls">
           <button
             type="button"
-            className={`live-dock-btn ${activeDrawer === "chat" ? "drawer-open" : ""}`}
-            onClick={() => setActiveDrawer((prev) => (prev === "chat" ? null : "chat"))}
+            className={`btn-bar-toggle ${activeDrawer === "chat" ? "active" : ""}`}
+            onClick={() => setActiveDrawer(activeDrawer === "chat" ? null : "chat")}
             title="Meeting Chat"
           >
-            <span className="live-dock-icon">💬</span>
-            <span className="live-dock-lbl">Chat</span>
+            💬 Chat
           </button>
 
           <button
             type="button"
-            className={`live-dock-btn ${activeDrawer === "queue" ? "drawer-open" : ""}`}
-            onClick={() => setActiveDrawer((prev) => (prev === "queue" ? null : "queue"))}
-            title="Speaker Queue"
-          >
-            <span className="live-dock-icon">✋</span>
-            <span className="live-dock-lbl">Queue ({speakerQueue.length})</span>
-          </button>
-
-          <button
-            type="button"
-            className={`live-dock-btn ${activeDrawer === "participants" ? "drawer-open" : ""}`}
-            onClick={() => setActiveDrawer((prev) => (prev === "participants" ? null : "participants"))}
+            className={`btn-bar-toggle ${activeDrawer === "participants" ? "active" : ""}`}
+            onClick={() => setActiveDrawer(activeDrawer === "participants" ? null : "participants")}
             title="Participants"
           >
-            <span className="live-dock-icon">👥</span>
-            <span className="live-dock-lbl">People</span>
+            👥 ({participants.length})
+          </button>
+
+          <button
+            type="button"
+            className={`btn-bar-toggle ${activeDrawer === "queue" ? "active" : ""}`}
+            onClick={() => setActiveDrawer(activeDrawer === "queue" ? null : "queue")}
+            title="Speaker Queue"
+          >
+            ✋ Queue ({participants.filter((p) => p.isHandRaised).length})
           </button>
         </div>
-      </footer>
+      </div>
+
+      {/* Invite Real Workspace Members Modal */}
+      {showInviteModal && (
+        <div className="meet-modal-overlay" onClick={() => setShowInviteModal(false)}>
+          <div className="meet-modal-content" onClick={(e) => e.stopPropagation()}>
+            <div className="meet-modal-header">
+              <h3>👥 Invite Workspace Members</h3>
+              <button
+                type="button"
+                className="btn-close-modal"
+                onClick={() => setShowInviteModal(false)}
+              >
+                ✕
+              </button>
+            </div>
+            <div className="meet-invite-body">
+              <p>Click any registered workspace member to add them to this meeting:</p>
+              <div className="workspace-users-picker">
+                {workspaceUsers.length === 0 ? (
+                  <p className="no-users-note">No other members registered in your workspace yet.</p>
+                ) : (
+                  workspaceUsers.map((user) => {
+                    const isAlreadyIn = participants.some(
+                      (p) => p.id === user._id || p.id === user.id
+                    );
+                    return (
+                      <div key={user._id || user.id} className="invite-user-row">
+                        <div className="invite-avatar">
+                          {user.avatar ? (
+                            <img src={getDocUrl(user.avatar)} alt={user.name} />
+                          ) : (
+                            <span>{user.name.slice(0, 2).toUpperCase()}</span>
+                          )}
+                        </div>
+                        <div className="invite-meta">
+                          <strong>{user.name}</strong>
+                          <span>@{user.username || user.email?.split("@")[0]}</span>
+                        </div>
+                        <button
+                          type="button"
+                          className={`btn-add-user ${isAlreadyIn ? "added" : ""}`}
+                          disabled={isAlreadyIn}
+                          onClick={() => addParticipantToMeeting(user)}
+                        >
+                          {isAlreadyIn ? "In Call ✓" : "+ Add to Call"}
+                        </button>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

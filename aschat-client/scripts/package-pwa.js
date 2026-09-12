@@ -1,6 +1,10 @@
-const path = require('path');
-const fs = require('fs');
-const archiver = require('archiver');
+import path from 'path';
+import fs from 'fs';
+import { fileURLToPath } from 'url';
+import archiver from 'archiver';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 
 const buildDir = path.resolve(__dirname, '..', 'dist');
 const outDir = path.resolve(__dirname, '..', 'pwa-packages');
@@ -19,14 +23,6 @@ const archive = archiver('zip', { zlib: { level: 9 } });
 
 output.on('close', () => {
   console.log('Created package:', outFile, archive.pointer(), 'bytes');
-});
-
-archive.pipe(output);
-archive.directory(buildDir, false);
-archive.finalize();
-
-// also write a 'latest' copy for easy download
-output.on('close', () => {
   const latestPath = path.join(outDir, 'rbtchat-pwa-latest.zip');
   try {
     fs.copyFileSync(outFile, latestPath);
@@ -35,3 +31,7 @@ output.on('close', () => {
     console.warn('Could not write latest package copy:', err.message);
   }
 });
+
+archive.pipe(output);
+archive.directory(buildDir, false);
+archive.finalize();

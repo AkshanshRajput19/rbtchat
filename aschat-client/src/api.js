@@ -87,3 +87,32 @@ export async function reviewApplication(targetUserId, action, reviewNotes) {
   });
   return res.data;
 }
+
+export async function createApplicant(data) {
+  const res = await api.post(`/users/admin/create-applicant`, data);
+  return res.data;
+}
+
+export async function updateApplication(userId, data) {
+  const res = await api.put(`/users/admin/application/${userId}`, data);
+  return res.data;
+}
+
+export async function deleteApplication(userId) {
+  const res = await api.delete(`/users/admin/application/${userId}`);
+  return res.data;
+}
+
+export async function bulkApprovalAction(action, userIds, reviewNotes) {
+  const res = await api.post(`/users/admin/bulk-approval-action`, {
+    action,
+    userIds,
+    reviewNotes,
+  });
+  return res.data;
+}
+
+export async function getPlatformTelemetry() {
+  const res = await api.get(`/analytics/platform-telemetry`);
+  return res.data;
+}

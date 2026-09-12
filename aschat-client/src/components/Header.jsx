@@ -383,10 +383,10 @@ function Header({
             <button
               type="button"
               className="dashboard-theme-option"
-              onClick={() => navigateTo(getSettingsPageForSection("notifications"))}
+              onClick={() => navigateTo("notifications-hub")}
             >
               <BellIcon />
-              <span>Notifications</span>
+              <span>Notification Hub</span>
             </button>
 
             <button

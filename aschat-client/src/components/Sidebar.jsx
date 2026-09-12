@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { isSettingsLikePage } from "./settingsSections";
 import { useRole } from "../context/RoleContext";
 import { useAppBranding } from "../utils/branding";
+import { getUnreadNotificationsCount, NOTIFICATIONS_CHANGED_EVENT } from "../utils/notificationStore";
 import "./DashboardLayout.css";
 
 // ─── SVG Icons ────────────────────────────────────────────────────────────────
@@ -192,6 +193,86 @@ function LiveSessionsIcon() {
   );
 }
 
+function ApprovalHubIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M9 12l2 2 4-4" />
+      <circle cx="12" cy="12" r="9" />
+    </svg>
+  );
+}
+
+function WalletIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M21 12V7H5a2 2 0 0 1 0-4h14v4" />
+      <path d="M3 5v14a2 2 0 0 0 2 2h16v-5" />
+      <path d="M18 12a2 2 0 0 0 0 4h4v-4Z" />
+    </svg>
+  );
+}
+
+function ReferIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+      <circle cx="9" cy="7" r="4" />
+      <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+      <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+      <path d="M19 8v6m3-3h-6" />
+    </svg>
+  );
+}
+
+function NotificationHubIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+      <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+    </svg>
+  );
+}
+
+function AiConfigIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83" />
+      <circle cx="12" cy="12" r="3" />
+    </svg>
+  );
+}
+
+function BusinessBoosterIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z" />
+      <path d="M12 15l-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z" />
+      <path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0" />
+      <path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5" />
+    </svg>
+  );
+}
+
+function PlatformAnalyticsIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M3 3v18h18" />
+      <path d="M18 17V9" />
+      <path d="M13 17V5" />
+      <path d="M8 17v-3" />
+    </svg>
+  );
+}
+
+function SecurityAuditIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+      <path d="M9 12l2 2 4-4" />
+    </svg>
+  );
+}
+
 // ─── Subscription sub-pages ────────────────────────────────────────────────────
 const subscriptionPages = [
   "subscription",
@@ -216,6 +297,19 @@ function Sidebar({ activePage, isOpen, onNavigate, onClose }) {
   const isSettingsPage = isSettingsLikePage(activePage);
 
   const [showSubscriptionMenu, setShowSubscriptionMenu] = useState(false);
+  const [unreadNotifs, setUnreadNotifs] = useState(getUnreadNotificationsCount);
+
+  useEffect(() => {
+    const handleUpdate = () => {
+      setUnreadNotifs(getUnreadNotificationsCount());
+    };
+    window.addEventListener(NOTIFICATIONS_CHANGED_EVENT, handleUpdate);
+    window.addEventListener("storage", handleUpdate);
+    return () => {
+      window.removeEventListener(NOTIFICATIONS_CHANGED_EVENT, handleUpdate);
+      window.removeEventListener("storage", handleUpdate);
+    };
+  }, []);
 
   useEffect(() => {
     if (!subscriptionPages.includes(activePage)) {
@@ -282,6 +376,14 @@ function Sidebar({ activePage, isOpen, onNavigate, onClose }) {
               >
                 <DashboardIcon />
                 <span>Admin Dashboard</span>
+              </button>
+
+              <button
+                className={activePage === "approval-hub" ? "active" : ""}
+                onClick={() => navigate("approval-hub")}
+              >
+                <ApprovalHubIcon />
+                <span>Approval Hub</span>
               </button>
 
               <div className="sidebar-section">
@@ -370,6 +472,14 @@ function Sidebar({ activePage, isOpen, onNavigate, onClose }) {
                 <FrontEndIcon />
                 <span>FrontEnd</span>
               </button>
+
+              <button
+                className={activePage === "ai-config" ? "active" : ""}
+                onClick={() => navigate("ai-config")}
+              >
+                <AiConfigIcon />
+                <span>AI Configuration</span>
+              </button>
             </>
           )}
 
@@ -422,6 +532,70 @@ function Sidebar({ activePage, isOpen, onNavigate, onClose }) {
           >
             <LiveSessionsIcon />
             <span>Live Sessions &amp; Queue</span>
+          </button>
+
+          <button
+            className={activePage === "wallet" ? "active" : ""}
+            onClick={() => navigate("wallet")}
+          >
+            <WalletIcon />
+            <span>Wallet</span>
+          </button>
+
+          <button
+            className={activePage === "refer" ? "active" : ""}
+            onClick={() => navigate("refer")}
+          >
+            <ReferIcon />
+            <span>Refer</span>
+          </button>
+
+          <button
+            className={activePage === "notifications-hub" || activePage === "notification-hub" ? "active" : ""}
+            onClick={() => navigate("notifications-hub")}
+          >
+            <NotificationHubIcon />
+            <span>Notification Hub</span>
+            {unreadNotifs > 0 && (
+              <span
+                style={{
+                  marginLeft: "auto",
+                  background: "#ef4444",
+                  color: "#ffffff",
+                  padding: "2px 8px",
+                  borderRadius: "999px",
+                  fontSize: "11px",
+                  fontWeight: "800",
+                  boxShadow: "0 2px 8px rgba(239, 68, 68, 0.5)",
+                }}
+              >
+                {unreadNotifs}
+              </span>
+            )}
+          </button>
+
+          <button
+            className={activePage === "business-booster" ? "active" : ""}
+            onClick={() => navigate("business-booster")}
+          >
+            <BusinessBoosterIcon />
+            <span>Business Booster Kit</span>
+          </button>
+
+          <button
+            className={activePage === "platform-analytics" ? "active" : ""}
+            onClick={() => navigate("platform-analytics")}
+          >
+            <PlatformAnalyticsIcon />
+            <span>Platform Analytics</span>
+          </button>
+
+          <button
+            className={activePage === "security-audit" ? "active" : ""}
+            onClick={() => navigate("security-audit")}
+          >
+            <SecurityAuditIcon />
+            <span>Security &amp; Audit</span>
           </button>
 
           {/* ── Account — visible to all ───────────────────── */}

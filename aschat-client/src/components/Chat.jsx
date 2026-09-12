@@ -390,6 +390,17 @@ function Chat({ currentUser, socket, onNavigate }) {
   const [composerSearch, setComposerSearch] = useState("");
   const [messages, setMessages] = useState([]);
   const [error, setError] = useState("");
+
+  const displayedMessages = useMemo(() => {
+    const seenIds = new Set();
+    return messages.filter((m) => {
+      const id = String(m._id || m.id || "");
+      if (!id) return true;
+      if (seenIds.has(id)) return false;
+      seenIds.add(id);
+      return true;
+    });
+  }, [messages]);
   const [isLoadingMessages, setIsLoadingMessages] = useState(false);
   const [isSending, setIsSending] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
@@ -425,7 +436,27 @@ function Chat({ currentUser, socket, onNavigate }) {
   const mediaRecorderRef = useRef(null);
   const recordingStreamRef = useRef(null);
   const recordedChunksRef = useRef([]);
+  const isSendingRef = useRef(false);
   const call = useWebRTCCall({ socket, users });
+
+  const upsertMessage = (incomingMessage) => {
+    if (!incomingMessage || (!incomingMessage._id && !incomingMessage.id)) return;
+    const incomingId = String(incomingMessage._id || incomingMessage.id);
+
+    setMessages((currentMessages) => {
+      const existingIndex = currentMessages.findIndex(
+        (m) => String(m._id || m.id) === incomingId
+      );
+
+      if (existingIndex === -1) {
+        return [...currentMessages, incomingMessage];
+      }
+
+      return currentMessages.map((m) =>
+        String(m._id || m.id) === incomingId ? { ...m, ...incomingMessage } : m
+      );
+    });
+  };
 
   useEffect(() => {
     if (!socket) {
@@ -450,11 +481,11 @@ function Chat({ currentUser, socket, onNavigate }) {
       return undefined;
     }
 
-    const currentUserId = String(currentUser.id);
-    const selectedUserId = String(selectedUser._id);
+    const currentUserId = String(currentUser._id || currentUser.id || "");
+    const selectedUserId = String(selectedUser._id || selectedUser.id || "");
 
     const syncMessageInOpenConversation = (incomingMessage) => {
-      if (!incomingMessage?._id) {
+      if (!incomingMessage?._id && !incomingMessage?.id) {
         return;
       }
 
@@ -468,19 +499,7 @@ function Chat({ currentUser, socket, onNavigate }) {
         return;
       }
 
-      setMessages((currentMessages) => {
-        const existingIndex = currentMessages.findIndex(
-          (messageItem) => messageItem._id === incomingMessage._id
-        );
-
-        if (existingIndex === -1) {
-          return [...currentMessages, incomingMessage];
-        }
-
-        return currentMessages.map((messageItem) =>
-          messageItem._id === incomingMessage._id ? incomingMessage : messageItem
-        );
-      });
+      upsertMessage(incomingMessage);
       setError("");
     };
 
@@ -491,7 +510,7 @@ function Chat({ currentUser, socket, onNavigate }) {
       socket.off("direct-message", syncMessageInOpenConversation);
       socket.off("message-updated", syncMessageInOpenConversation);
     };
-  }, [socket, conversationMode, selectedUser, currentUser.id]);
+  }, [socket, conversationMode, selectedUser, currentUser._id, currentUser.id]);
 
   useEffect(() => {
     if (!showAttachMenu && !showComposerHub && !showMoreMenu) {
@@ -733,11 +752,12 @@ function Chat({ currentUser, socket, onNavigate }) {
     messageType = "text",
     options = {}
   ) => {
-    if (!selectedUser || !text.trim() || isSending) return;
+    if (!selectedUser || !text.trim() || isSendingRef.current) return;
 
     const { clearInput = true } = options;
 
     try {
+      isSendingRef.current = true;
       setIsSending(true);
       setError("");
       const response = await api.post("/messages", {
@@ -746,14 +766,14 @@ function Chat({ currentUser, socket, onNavigate }) {
         type: messageType,
       });
 
-      setMessages((currentMessages) => [
-        ...currentMessages,
-        response.data.message,
-      ]);
+      if (response.data?.message) {
+        upsertMessage(response.data.message);
+      }
+
       if (clearInput) {
         setMessage("");
       }
-       if (sessionId && text) {
+      if (sessionId && text) {
         try {
           await api.post(
             "/analytics/message",
@@ -769,20 +789,19 @@ function Chat({ currentUser, socket, onNavigate }) {
           console.error('Analytics error:', analyticsError);
         }
       }
-
-      
     } catch (requestError) {
       setError(
         requestError.response?.data?.message || "Message could not be sent."
       );
     } finally {
+      isSendingRef.current = false;
       setIsSending(false);
     }
   };
 
   const handleSend = async () => {
     const text = message.trim();
-    if (!selectedUser || !text || isSending) return;
+    if (!selectedUser || !text || isSendingRef.current) return;
     await sendTextMessage(text, "text");
   };
 
@@ -911,10 +930,9 @@ function Chat({ currentUser, socket, onNavigate }) {
       setIsUploading(true);
       setError("");
       const response = await api.post("/messages/media", formData);
-      setMessages((currentMessages) => [
-        ...currentMessages,
-        response.data.message,
-      ]);
+      if (response.data?.message) {
+        upsertMessage(response.data.message);
+      }
     } catch (requestError) {
       setError(
         requestError.response?.data?.message ||
@@ -1774,7 +1792,7 @@ function Chat({ currentUser, socket, onNavigate }) {
 
               {isLoadingMessages ? (
                 <div className="chat-loading">Loading conversation...</div>
-              ) : messages.length === 0 ? (
+              ) : displayedMessages.length === 0 ? (
                 <div className="empty-chat">
                   <div className="empty-chat-logo">
                     <img src={branding.logoUrl || "/logo.png"} alt={branding.appName || "RBTChat"} style={{ width: "100%", height: "100%", borderRadius: "inherit", objectFit: "cover" }} />
@@ -1783,10 +1801,10 @@ function Chat({ currentUser, socket, onNavigate }) {
                   <p>Send your first message to {selectedUser.name}.</p>
                 </div>
               ) : (
-                messages.map((chatMessage) => {
+                displayedMessages.map((chatMessage) => {
                   const senderId =
                     chatMessage.sender?._id || chatMessage.sender;
-                  const isMine = String(senderId) === currentUser.id;
+                  const isMine = String(senderId) === String(currentUser._id || currentUser.id || "");
                   const isDeleted = isDeletedForCurrentUser(chatMessage);
 
                   return (
@@ -2082,7 +2100,10 @@ function Chat({ currentUser, socket, onNavigate }) {
                 disabled={isRecording || isUploading}
                 onChange={(event) => setMessage(event.target.value)}
                 onKeyDown={(event) => {
-                  if (event.key === "Enter" && !event.shiftKey) handleSend();
+                  if (event.key === "Enter" && !event.shiftKey) {
+                    event.preventDefault();
+                    handleSend();
+                  }
                 }}
               />
 

@@ -48,11 +48,11 @@
   width: 38px;
   height: 38px;
   border-radius: 12px;
-  background: linear-gradient(135deg, #ec4899 0%, #a855f7 100%);
+  background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
   display: grid;
   place-items: center;
   color: #ffffff;
-  box-shadow: 0 4px 14px rgba(236, 72, 153, 0.4);
+  box-shadow: 0 4px 14px rgba(59, 130, 246, 0.4);
 }
 
 .approval-brand-text {
@@ -70,16 +70,16 @@
   font-size: 11px;
   font-weight: 800;
   letter-spacing: 0.06em;
-  color: #f472b6;
-  background: rgba(236, 72, 153, 0.15);
-  border: 1px solid rgba(236, 72, 153, 0.3);
+  color: #60a5fa;
+  background: rgba(59, 130, 246, 0.15);
+  border: 1px solid rgba(59, 130, 246, 0.3);
   padding: 3px 9px;
   border-radius: 6px;
 }
 
 :root[data-theme="light"] .approval-center-badge {
-  color: #db2777;
-  background: rgba(236, 72, 153, 0.1);
+  color: #1d4ed8;
+  background: rgba(59, 130, 246, 0.1);
 }
 
 .approval-topbar-user {
@@ -107,7 +107,7 @@
   width: 30px;
   height: 30px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #ec4899, #a855f7);
+  background: linear-gradient(135deg, #3b82f6, #2563eb);
   display: grid;
   place-items: center;
   font-size: 12px;
@@ -210,16 +210,16 @@
   width: 44px;
   height: 44px;
   border-radius: 12px;
-  background: rgba(236, 72, 153, 0.12);
-  border: 1px solid rgba(236, 72, 153, 0.3);
-  color: #f472b6;
+  background: rgba(59, 130, 246, 0.12);
+  border: 1px solid rgba(59, 130, 246, 0.3);
+  color: #60a5fa;
   display: grid;
   place-items: center;
   flex: 0 0 44px;
 }
 
 :root[data-theme="light"] .approval-shield-icon {
-  color: #db2777;
+  color: #1d4ed8;
 }
 
 .approval-hero-title {
@@ -268,14 +268,14 @@
 }
 
 .approval-app-id-pill strong {
-  color: #f472b6;
+  color: #60a5fa;
   font-family: monospace;
   font-size: 14px;
   font-weight: 900;
 }
 
 :root[data-theme="light"] .approval-app-id-pill strong {
-  color: #db2777;
+  color: #1d4ed8;
 }
 
 /* 5 Steps Grid */
@@ -310,15 +310,15 @@
 }
 
 .approval-step-item.active {
-  background: rgba(236, 72, 153, 0.15);
-  border-color: #ec4899;
+  background: rgba(59, 130, 246, 0.15);
+  border-color: #3b82f6;
   color: #ffffff;
-  box-shadow: 0 0 20px rgba(236, 72, 153, 0.35);
+  box-shadow: 0 0 20px rgba(59, 130, 246, 0.35);
 }
 
 :root[data-theme="light"] .approval-step-item.active {
-  background: rgba(236, 72, 153, 0.1);
-  border-color: #db2777;
+  background: rgba(59, 130, 246, 0.1);
+  border-color: #1d4ed8;
   color: #0f172a;
 }
 
@@ -348,9 +348,9 @@
 }
 
 .approval-step-item.active .approval-step-icon {
-  background: linear-gradient(135deg, #ec4899, #a855f7);
+  background: linear-gradient(135deg, #3b82f6, #2563eb);
   color: #ffffff;
-  box-shadow: 0 0 10px rgba(236, 72, 153, 0.6);
+  box-shadow: 0 0 10px rgba(59, 130, 246, 0.6);
 }
 
 .approval-step-item.completed .approval-step-icon {
@@ -373,11 +373,11 @@
 }
 
 .approval-step-item.active .approval-step-num {
-  color: #f472b6;
+  color: #60a5fa;
 }
 
 :root[data-theme="light"] .approval-step-item.active .approval-step-num {
-  color: #db2777;
+  color: #1d4ed8;
 }
 
 .approval-step-item.completed .approval-step-num {
@@ -410,12 +410,12 @@
 
 .approval-status-card.under-review-banner {
   background: linear-gradient(135deg, #0e1526 0%, #15102a 100%);
-  border: 1.5px solid rgba(236, 72, 153, 0.4);
+  border: 1.5px solid rgba(59, 130, 246, 0.4);
 }
 
 :root[data-theme="light"] .approval-status-card.under-review-banner {
   background: linear-gradient(135deg, #fdf2f8 0%, #faf5ff 100%);
-  border-color: rgba(236, 72, 153, 0.4);
+  border-color: rgba(59, 130, 246, 0.4);
 }
 
 .approval-status-card.approved-banner {
@@ -448,8 +448,8 @@
 }
 
 .approval-status-icon-box.review {
-  background: rgba(236, 72, 153, 0.2);
-  color: #f472b6;
+  background: rgba(59, 130, 246, 0.2);
+  color: #60a5fa;
 }
 
 .approval-status-icon-box.approved {
@@ -486,13 +486,13 @@
 }
 
 .approval-status-tag.review {
-  background: rgba(236, 72, 153, 0.22);
-  color: #f472b6;
-  border: 1px solid rgba(236, 72, 153, 0.45);
+  background: rgba(59, 130, 246, 0.22);
+  color: #60a5fa;
+  border: 1px solid rgba(59, 130, 246, 0.45);
 }
 
 :root[data-theme="light"] .approval-status-tag.review {
-  color: #db2777;
+  color: #1d4ed8;
 }
 
 .approval-status-tag.approved {
@@ -568,22 +568,22 @@
 }
 
 .approval-urgent-note a {
-  color: #f472b6;
+  color: #60a5fa;
   font-weight: 800;
   text-decoration: underline;
 }
 
 :root[data-theme="light"] .approval-urgent-note a {
-  color: #db2777;
+  color: #1d4ed8;
 }
 
 .approval-refresh-btn {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  background: rgba(236, 72, 153, 0.18);
-  border: 1.5px solid rgba(236, 72, 153, 0.4);
-  color: #f472b6;
+  background: rgba(59, 130, 246, 0.18);
+  border: 1.5px solid rgba(59, 130, 246, 0.4);
+  color: #60a5fa;
   padding: 8px 18px;
   border-radius: 12px;
   font-size: 13.5px;
@@ -594,13 +594,13 @@
 }
 
 .approval-refresh-btn:hover:not(:disabled) {
-  background: rgba(236, 72, 153, 0.3);
+  background: rgba(59, 130, 246, 0.3);
   color: #ffffff;
   transform: translateY(-1px);
 }
 
 :root[data-theme="light"] .approval-refresh-btn {
-  color: #db2777;
+  color: #1d4ed8;
 }
 
 .approval-proceed-btn {
@@ -731,21 +731,21 @@
 
 .approval-form-bar-fill {
   height: 100%;
-  background: linear-gradient(90deg, #ec4899, #a855f7);
+  background: linear-gradient(90deg, #3b82f6, #2563eb);
   border-radius: 999px;
   transition: width 350ms ease;
-  box-shadow: 0 0 10px rgba(236, 72, 153, 0.8);
+  box-shadow: 0 0 10px rgba(59, 130, 246, 0.8);
 }
 
 .approval-form-percent-text {
   font-size: 14px;
   font-weight: 900;
-  color: #f472b6;
+  color: #60a5fa;
   font-family: monospace;
 }
 
 :root[data-theme="light"] .approval-form-percent-text {
-  color: #db2777;
+  color: #1d4ed8;
 }
 
 /* Form Grid */
@@ -790,6 +790,29 @@
   margin-left: 2px;
 }
 
+.approval-field-label .optional-badge {
+  color: #94a3b8;
+  font-weight: 600;
+  font-size: 12px;
+  margin-left: 6px;
+}
+
+:root[data-theme="light"] .approval-field-label .optional-badge {
+  color: #64748b;
+}
+
+.approval-btn-spinner {
+  width: 15px;
+  height: 15px;
+  border: 2.5px solid rgba(255, 255, 255, 0.3);
+  border-top-color: #ffffff;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+  display: inline-block;
+  margin-right: 8px;
+  vertical-align: middle;
+}
+
 .approval-input,
 .approval-select,
 .approval-textarea {
@@ -817,8 +840,8 @@
 .approval-input:focus,
 .approval-select:focus,
 .approval-textarea:focus {
-  border-color: #ec4899;
-  box-shadow: 0 0 0 3.5px rgba(236, 72, 153, 0.35);
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 3.5px rgba(59, 130, 246, 0.35);
   background: rgba(255, 255, 255, 0.09);
   color: #ffffff;
 }
@@ -841,8 +864,8 @@
 :root[data-theme="light"] .approval-input:focus,
 :root[data-theme="light"] .approval-select:focus,
 :root[data-theme="light"] .approval-textarea:focus {
-  border-color: #db2777;
-  box-shadow: 0 0 0 3.5px rgba(236, 72, 153, 0.25);
+  border-color: #1d4ed8;
+  box-shadow: 0 0 0 3.5px rgba(59, 130, 246, 0.25);
   background: #ffffff;
 }
 
@@ -899,7 +922,7 @@
 }
 
 .doc-view-link {
-  color: #f472b6;
+  color: #60a5fa;
   font-size: 13.5px;
   font-weight: 800;
   text-decoration: underline;
@@ -907,7 +930,7 @@
 }
 
 :root[data-theme="light"] .doc-view-link {
-  color: #db2777;
+  color: #1d4ed8;
 }
 
 .doc-empty-hint {
@@ -921,9 +944,9 @@
 }
 
 .approval-upload-btn {
-  background: rgba(236, 72, 153, 0.18);
-  border: 1.5px solid rgba(236, 72, 153, 0.4);
-  color: #f472b6;
+  background: rgba(59, 130, 246, 0.18);
+  border: 1.5px solid rgba(59, 130, 246, 0.4);
+  color: #60a5fa;
   padding: 12px 20px;
   border-radius: 12px;
   font-size: 13.5px;
@@ -935,13 +958,13 @@
 }
 
 .approval-upload-btn:hover:not(:disabled) {
-  background: rgba(236, 72, 153, 0.3);
+  background: rgba(59, 130, 246, 0.3);
   color: #ffffff;
   transform: translateY(-1px);
 }
 
 :root[data-theme="light"] .approval-upload-btn {
-  color: #db2777;
+  color: #1d4ed8;
 }
 
 .approval-checkbox-label {
@@ -964,7 +987,7 @@
   width: 20px;
   height: 20px;
   margin-top: 2px;
-  accent-color: #ec4899;
+  accent-color: #3b82f6;
   cursor: pointer;
   flex: 0 0 20px;
 }
@@ -977,7 +1000,7 @@
 }
 
 .approval-submit-btn {
-  background: linear-gradient(135deg, #ec4899 0%, #a855f7 50%, #7c3aed 100%);
+  background: linear-gradient(135deg, #3b82f6 0%, #2563eb 50%, #1d4ed8 100%);
   color: #ffffff;
   border: none;
   padding: 15px 36px;
@@ -986,15 +1009,15 @@
   font-weight: 900;
   letter-spacing: 0.05em;
   cursor: pointer;
-  box-shadow: 0 4px 20px rgba(236, 72, 153, 0.45);
+  box-shadow: 0 4px 20px rgba(59, 130, 246, 0.45);
   transition: all 180ms ease;
   font-family: inherit;
 }
 
 .approval-submit-btn:hover:not(:disabled) {
-  background: linear-gradient(135deg, #f43f5e 0%, #c084fc 50%, #8b5cf6 100%);
+  background: linear-gradient(135deg, #f43f5e 0%, #93c5fd 50%, #3b82f6 100%);
   transform: translateY(-2px);
-  box-shadow: 0 6px 28px rgba(236, 72, 153, 0.65);
+  box-shadow: 0 6px 28px rgba(59, 130, 246, 0.65);
 }
 
 .approval-submit-btn:disabled {
@@ -1051,8 +1074,8 @@
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  background: #ec4899;
-  box-shadow: 0 0 8px rgba(236, 72, 153, 0.8);
+  background: #3b82f6;
+  box-shadow: 0 0 8px rgba(59, 130, 246, 0.8);
   margin-top: 5px;
   flex: 0 0 10px;
 }
@@ -1073,12 +1096,12 @@
 .approval-audit-action {
   font-size: 12.5px;
   font-weight: 700;
-  color: #f472b6;
+  color: #60a5fa;
   font-family: monospace;
 }
 
 :root[data-theme="light"] .approval-audit-action {
-  color: #db2777;
+  color: #1d4ed8;
 }
 
 .approval-audit-by {

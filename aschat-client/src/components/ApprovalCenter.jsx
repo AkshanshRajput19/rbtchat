@@ -1,5 +1,6 @@
 import { useEffect, useState, useRef } from "react";
 import api, { getActiveServerOrigin, getApprovalStatus, submitVerificationForm, uploadVerificationDoc } from "../api";
+import { getSocket } from "../socket";
 import { useToast } from "../context/ToastContext";
 import "./ApprovalCenter.css";
 
@@ -25,7 +26,7 @@ export default function ApprovalCenter({ currentUser, onLogout, onApproved, them
 
   // Form State
   const [form, setForm] = useState({
-    entityName: currentUser?.verificationForm?.entityName || currentUser?.organization || "",
+    entityName: currentUser?.verificationForm?.entityName || currentUser?.organization || currentUser?.name || "",
     taxId: currentUser?.verificationForm?.taxId || "",
     industrySector: currentUser?.verificationForm?.industrySector || "EdTech",
     yearsExperience: currentUser?.verificationForm?.yearsExperience || "1",
@@ -36,7 +37,7 @@ export default function ApprovalCenter({ currentUser, onLogout, onApproved, them
     idDocumentName: currentUser?.verificationForm?.idDocumentName || "",
     incorporationDoc: currentUser?.verificationForm?.incorporationDoc || "",
     incorporationDocName: currentUser?.verificationForm?.incorporationDocName || "",
-    confirmedAccurate: currentUser?.verificationForm?.confirmedAccurate || false,
+    confirmedAccurate: currentUser?.verificationForm?.confirmedAccurate ?? true,
   });
 
   const [idUploading, setIdUploading] = useState(false);
@@ -55,7 +56,7 @@ export default function ApprovalCenter({ currentUser, onLogout, onApproved, them
           setForm((prev) => ({
             ...prev,
             ...res.user.verificationForm,
-            entityName: res.user.verificationForm.entityName || res.user.organization || prev.entityName,
+            entityName: res.user.verificationForm.entityName || res.user.organization || res.user.name || prev.entityName,
           }));
         }
 
@@ -78,24 +79,38 @@ export default function ApprovalCenter({ currentUser, onLogout, onApproved, them
 
   useEffect(() => {
     fetchStatus(false);
-  }, []);
+
+    const socket = getSocket();
+    if (socket) {
+      const handleStatusUpdate = (data) => {
+        const myId = String(userData.id || userData._id || currentUser?.id || currentUser?._id);
+        if (!data?.userId || String(data.userId) === myId) {
+          fetchStatus(false);
+        }
+      };
+
+      socket.on("approval-status-updated", handleStatusUpdate);
+      return () => {
+        socket.off("approval-status-updated", handleStatusUpdate);
+      };
+    }
+  }, [userData.id, userData._id, currentUser?.id, currentUser?._id]);
 
   const approvalStatus = userData.approvalStatus || "pending_form";
   const applicationId = userData.applicationId || `APP-${new Date().getFullYear()}-${(userData.id || userData._id || "1440").toString().slice(-4)}`;
 
   // Calculate form completion percentage
   const calculateFormCompletion = () => {
-    let score = 0;
-    if (form.entityName.trim()) score += 15;
-    if (form.taxId.trim()) score += 15;
+    let score = 25; // baseline for account created
+    if (form.entityName.trim()) score += 20;
+    if (form.taxId.trim()) score += 10;
     if (form.industrySector.trim()) score += 10;
-    if (form.yearsExperience.trim()) score += 10;
-    if (form.websiteUrl.trim()) score += 10;
-    if (form.officeAddress.trim()) score += 10;
-    if (form.operationalOverview.trim()) score += 10;
+    if (form.yearsExperience.trim()) score += 5;
+    if (form.websiteUrl.trim()) score += 5;
+    if (form.officeAddress.trim()) score += 5;
+    if (form.operationalOverview.trim()) score += 5;
     if (form.idDocument) score += 10;
     if (form.incorporationDoc) score += 5;
-    if (form.confirmedAccurate) score += 5;
     return Math.min(100, score);
   };
 
@@ -150,25 +165,42 @@ export default function ApprovalCenter({ currentUser, onLogout, onApproved, them
   const handleSubmitForm = async (e) => {
     e.preventDefault();
 
-    if (!form.entityName.trim() || !form.taxId.trim() || !form.industrySector.trim() || !form.yearsExperience.trim() || !form.websiteUrl.trim() || !form.officeAddress.trim() || !form.operationalOverview.trim()) {
-      toast.error("Please fill in all required verification fields.", "Missing Information");
-      return;
-    }
+    const entityName = (form.entityName || userData.organization || userData.name || "Member Organization").trim();
 
-    if (!form.confirmedAccurate) {
-      toast.warning("Please check the confirmation box to verify authentic submission.", "Confirmation Required");
-      return;
-    }
+    const payload = {
+      entityName,
+      taxId: (form.taxId || "N/A").trim(),
+      industrySector: form.industrySector || "EdTech",
+      yearsExperience: form.yearsExperience || "1",
+      websiteUrl: (form.websiteUrl || "").trim(),
+      officeAddress: (form.officeAddress || "Registered Workspace / Remote").trim(),
+      operationalOverview: (form.operationalOverview || "Institutional member verification and ecosystem onboarding.").trim(),
+      idDocument: form.idDocument || "",
+      idDocumentName: form.idDocumentName || "",
+      incorporationDoc: form.incorporationDoc || "",
+      incorporationDocName: form.incorporationDocName || "",
+      confirmedAccurate: true,
+    };
 
     try {
       setLoading(true);
-      const res = await submitVerificationForm(form);
+      const res = await submitVerificationForm(payload);
       if (res?.success) {
         setUserData(res.user);
-        toast.success("Verification application submitted to Super Admin review desk!", "Submitted");
+
+        // Sync local storage session
+        try {
+          const session = JSON.parse(localStorage.getItem("rbtchatSession") || "{}");
+          if (session && session.user) {
+            session.user = { ...session.user, ...res.user, approvalStatus: "under_review" };
+            localStorage.setItem("rbtchatSession", JSON.stringify(session));
+          }
+        } catch {}
+
+        toast.success("Verification application successfully submitted to Super Admin Review Desk!", "Submitted for Review");
       }
     } catch (err) {
-      toast.error(err.response?.data?.message || "Could not submit application. Please try again.", "Error");
+      toast.error(err.response?.data?.message || "Could not submit application. Please try again.", "Submission Error");
     } finally {
       setLoading(false);
     }
@@ -492,7 +524,7 @@ export default function ApprovalCenter({ currentUser, onLogout, onApproved, them
               <input
                 type="text"
                 className="approval-input"
-                placeholder="e.g. Acme Innovations Private Limited / RT"
+                placeholder="e.g. Acme Innovations Private Limited / RT / Personal Portfolio"
                 value={form.entityName}
                 disabled={approvalStatus === "under_review" || approvalStatus === "approved"}
                 onChange={(e) => setForm({ ...form, entityName: e.target.value })}
@@ -502,12 +534,12 @@ export default function ApprovalCenter({ currentUser, onLogout, onApproved, them
             {/* Field 2: CIN / Registration / Tax ID */}
             <div className="approval-field-group">
               <label className="approval-field-label">
-                CIN / Registration / Tax ID Number <span className="req">*</span>
+                CIN / Registration / Tax ID Number <span className="optional-badge">(Optional)</span>
               </label>
               <input
                 type="text"
                 className="approval-input"
-                placeholder="e.g. U72900KA2024PTC123456 / GSTIN / Tax ID"
+                placeholder="e.g. U72900KA2024PTC123456 / GSTIN / PAN / N/A"
                 value={form.taxId}
                 disabled={approvalStatus === "under_review" || approvalStatus === "approved"}
                 onChange={(e) => setForm({ ...form, taxId: e.target.value.toUpperCase() })}
@@ -517,7 +549,7 @@ export default function ApprovalCenter({ currentUser, onLogout, onApproved, them
             {/* Field 3: Primary Industry Sector */}
             <div className="approval-field-group">
               <label className="approval-field-label">
-                Primary Industry Sector <span className="req">*</span>
+                Primary Industry Sector
               </label>
               <select
                 className="approval-select"
@@ -534,14 +566,14 @@ export default function ApprovalCenter({ currentUser, onLogout, onApproved, them
             {/* Field 4: Years in Operation / Experience */}
             <div className="approval-field-group">
               <label className="approval-field-label">
-                Years in Operation / Experience <span className="req">*</span>
+                Years in Operation / Experience
               </label>
               <input
                 type="number"
                 min="0"
                 max="50"
                 className="approval-input"
-                placeholder="Years"
+                placeholder="Years (e.g. 1)"
                 value={form.yearsExperience}
                 disabled={approvalStatus === "under_review" || approvalStatus === "approved"}
                 onChange={(e) => setForm({ ...form, yearsExperience: e.target.value })}
@@ -551,7 +583,7 @@ export default function ApprovalCenter({ currentUser, onLogout, onApproved, them
             {/* Field 5: Official Website or Portfolio URL */}
             <div className="approval-field-group approval-field-full">
               <label className="approval-field-label">
-                Official Website or Portfolio URL <span className="req">*</span>
+                Official Website or Portfolio URL <span className="optional-badge">(Optional)</span>
               </label>
               <input
                 type="url"
@@ -566,7 +598,7 @@ export default function ApprovalCenter({ currentUser, onLogout, onApproved, them
             {/* Field 6: Registered Office Address */}
             <div className="approval-field-group approval-field-full">
               <label className="approval-field-label">
-                Registered Office Address <span className="req">*</span>
+                Registered Office Address / City <span className="optional-badge">(Optional)</span>
               </label>
               <input
                 type="text"
@@ -581,7 +613,7 @@ export default function ApprovalCenter({ currentUser, onLogout, onApproved, them
             {/* Field 7: Operational Overview & Objective Statement */}
             <div className="approval-field-group approval-field-full">
               <label className="approval-field-label">
-                Operational Overview &amp; Objective Statement <span className="req">*</span>
+                Operational Overview &amp; Objective Statement <span className="optional-badge">(Optional)</span>
               </label>
               <textarea
                 rows={3}
@@ -596,7 +628,7 @@ export default function ApprovalCenter({ currentUser, onLogout, onApproved, them
             {/* Field 8: Document 1 — Primary Authorized Representative ID Document */}
             <div className="approval-field-group approval-field-full">
               <label className="approval-field-label">
-                Primary Authorized Representative ID Document <span className="req">*</span>
+                Primary Authorized Representative ID Document <span className="optional-badge">(Optional)</span>
               </label>
               <div className="approval-upload-row">
                 <div className="approval-doc-box">
@@ -634,7 +666,7 @@ export default function ApprovalCenter({ currentUser, onLogout, onApproved, them
             {/* Field 9: Document 2 — Certificate of Incorporation / Registration Proof */}
             <div className="approval-field-group approval-field-full">
               <label className="approval-field-label">
-                Certificate of Incorporation / Registration Proof <span className="req">*</span>
+                Certificate of Incorporation / Registration Proof / Resume <span className="optional-badge">(Optional)</span>
               </label>
               <div className="approval-upload-row">
                 <div className="approval-doc-box">
@@ -692,7 +724,14 @@ export default function ApprovalCenter({ currentUser, onLogout, onApproved, them
                   className="approval-submit-btn"
                   disabled={loading}
                 >
-                  {loading ? "SUBMITTING TO DESK…" : "SUBMIT FOR SUPER ADMIN REVIEW &rarr;"}
+                  {loading ? (
+                    <>
+                      <span className="approval-btn-spinner" />
+                      <span>SUBMITTING TO DESK…</span>
+                    </>
+                  ) : (
+                    <span>SUBMIT FOR SUPER ADMIN REVIEW &rarr;</span>
+                  )}
                 </button>
               </div>
             )}

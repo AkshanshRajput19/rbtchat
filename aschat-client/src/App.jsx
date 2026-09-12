@@ -20,6 +20,14 @@ import EventsWorkshops from "./components/EventsWorkshops";
 import IndustryNews from "./components/IndustryNews";
 import LiveSessionsQueue from "./components/LiveSessionsQueue";
 import ApprovalCenter from "./components/ApprovalCenter";
+import ApprovalHub from "./components/ApprovalHub";
+import Wallet from "./components/Wallet";
+import Referral from "./components/Referral";
+import NotificationHub from "./components/NotificationHub";
+import AiConfiguration from "./components/AiConfiguration";
+import BusinessBoosterKit from "./components/BusinessBoosterKit";
+import PlatformAnalytics from "./components/PlatformAnalytics";
+import SecurityAudit from "./components/SecurityAudit";
 import SnapRB from "./components/SnapRB";
 import { RoleProvider } from "./context/RoleContext";
 import { ToastProvider } from "./context/ToastContext";
@@ -212,7 +220,7 @@ function App() {
     return (
       <ToastProvider>
         <RoleProvider currentUser={session.user}>
-          <div className={`dashboard-shell ${activePage === "home" ? "dashboard-shell-home" : ""}`}>
+          <div className="dashboard-shell">
             <Sidebar
               activePage={activePage}
               isOpen={isSidebarOpen}
@@ -222,20 +230,18 @@ function App() {
             />
 
             <div className="dashboard-main">
-              {activePage !== "home" && (
-                <Header
-                  currentUser={session.user}
-                  page={activePage}
-                  isSidebarOpen={isSidebarOpen}
-                  onMenuClick={() => setIsSidebarOpen((isOpen) => !isOpen)}
-                  theme={theme}
-                  onThemeChange={setTheme}
-                  onNavigate={handleNavigate}
-                  onLogout={handleLogout}
-                  deferredPrompt={deferredPrompt}
-                  promptInstall={promptInstall}
-                />
-              )}
+              <Header
+                currentUser={session.user}
+                page={activePage}
+                isSidebarOpen={isSidebarOpen}
+                onMenuClick={() => setIsSidebarOpen((isOpen) => !isOpen)}
+                theme={theme}
+                onThemeChange={setTheme}
+                onNavigate={handleNavigate}
+                onLogout={handleLogout}
+                deferredPrompt={deferredPrompt}
+                promptInstall={promptInstall}
+              />
 
               <div className={`dashboard-content ${activePage === "home" ? "dashboard-content-home" : ""}`}>
                 {activePage === "home" ? (
@@ -260,6 +266,11 @@ function App() {
                       onNavigate={setActivePage}
                     />
                   )
+                ) : activePage === "approval-hub" ? (
+                  // Admin/manager only Approval Hub
+                  <RoleGuard minRole="manager">
+                    <ApprovalHub currentUser={session.user} />
+                  </RoleGuard>
                 ) : activePage === "users" ? (
                   // Only admins/managers can view the user list
                   <RoleGuard minRole="manager">
@@ -304,6 +315,43 @@ function App() {
                   />
                 ) : activePage === "live-sessions" ? (
                   <LiveSessionsQueue
+                    currentUser={session.user}
+                    onNavigate={setActivePage}
+                  />
+                ) : activePage === "wallet" ? (
+                  <Wallet
+                    currentUser={session.user}
+                    onNavigate={setActivePage}
+                  />
+                ) : activePage === "refer" ? (
+                  <Referral
+                    currentUser={session.user}
+                    onNavigate={setActivePage}
+                  />
+                ) : activePage === "notifications-hub" || activePage === "notification-hub" ? (
+                  <NotificationHub
+                    currentUser={session.user}
+                    onNavigate={setActivePage}
+                  />
+                ) : activePage === "ai-config" ? (
+                  <RoleGuard minRole="manager">
+                    <AiConfiguration
+                      currentUser={session.user}
+                      onNavigate={setActivePage}
+                    />
+                  </RoleGuard>
+                ) : activePage === "business-booster" ? (
+                  <BusinessBoosterKit
+                    currentUser={session.user}
+                    onNavigate={setActivePage}
+                  />
+                ) : activePage === "platform-analytics" ? (
+                  <PlatformAnalytics
+                    currentUser={session.user}
+                    onNavigate={setActivePage}
+                  />
+                ) : activePage === "security-audit" ? (
+                  <SecurityAudit
                     currentUser={session.user}
                     onNavigate={setActivePage}
                   />

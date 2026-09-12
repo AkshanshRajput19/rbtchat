@@ -2,6 +2,7 @@ import { useEffect, useState, useRef } from "react";
 import AvatarViewer from "./AvatarViewer";
 import { getSettingsPageForSection } from "./settingsSections";
 import { CHAT_WALLPAPERS, getWallpaperById } from "./chatWallpapers";
+import HomeWallpaperCustomizer from "./HomeWallpaperCustomizer";
 import { useRole } from "../context/RoleContext";
 import { useAppBranding, saveBranding, resetBranding, PRESET_LOGOS, DEFAULT_BRANDING } from "../utils/branding";
 import "./Settings.css";
@@ -2090,6 +2091,9 @@ function Settings({
           />
         </div>
       </section>
+
+      {/* Home Desktop Wallpaper Gallery & Customizer */}
+      <HomeWallpaperCustomizer onNotice={setNotice} />
     </div>
   );
 

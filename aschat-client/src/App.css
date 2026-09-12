@@ -12,15 +12,15 @@ body,
 }
 .App {
   min-height: 100vh;
-  background: #090b12;
+  background: #090e1a;
 }
 
 .nav-bar {
   display: flex;
   gap: 12px;
   padding: 12px 20px;
-  background: #171a24;
-  border-bottom: 1px solid #292d3a;
+  background: #0d1527;
+  border-bottom: 1px solid rgba(59, 130, 246, 0.18);
 }
 
 .nav-bar button {
@@ -35,11 +35,56 @@ body,
 }
 
 .nav-bar button:hover {
-  background: #1e293b;
+  background: rgba(59, 130, 246, 0.15);
   color: #f8fafc;
 }
 
 .nav-active {
-  background: #4f46e5 !important;
+  background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%) !important;
   color: white !important;
+  box-shadow: 0 4px 14px rgba(37, 99, 235, 0.4);
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   GLOBAL DARK BLUE BUTTON STYLES FOR WHOLE WEBAPP
+   ═══════════════════════════════════════════════════════════════════════════ */
+button.btn-primary,
+button.primary-btn,
+button.save-btn,
+button.btn-submit,
+button.btn-save,
+.btn-primary,
+.primary-button {
+  background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%) !important;
+  color: #ffffff !important;
+  border: 1px solid rgba(59, 130, 246, 0.3) !important;
+  box-shadow: 0 4px 14px rgba(37, 99, 235, 0.35) !important;
+  transition: all 0.2s ease !important;
+}
+
+button.btn-primary:hover,
+button.primary-btn:hover,
+button.save-btn:hover,
+button.btn-submit:hover,
+button.btn-save:hover,
+.btn-primary:hover,
+.primary-button:hover {
+  transform: translateY(-2px) !important;
+  box-shadow: 0 6px 20px rgba(37, 99, 235, 0.5) !important;
+}
+
+button.btn-secondary,
+button.secondary-btn,
+.btn-secondary {
+  background: rgba(59, 130, 246, 0.1) !important;
+  color: #60a5fa !important;
+  border: 1px solid rgba(59, 130, 246, 0.25) !important;
+  transition: all 0.2s ease !important;
+}
+
+button.btn-secondary:hover,
+button.secondary-btn:hover,
+.btn-secondary:hover {
+  background: rgba(59, 130, 246, 0.2) !important;
+  color: #93c5fd !important;
 }

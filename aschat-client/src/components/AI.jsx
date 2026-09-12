@@ -315,18 +315,6 @@ export default function AI({ currentUser }) {
             placeholder="Search chats..."
           />
 
-          <div className="ai-provider-card">
-            <div className={`ai-status-dot ${config?.configured ? "online" : "offline"}`}></div>
-            <div>
-              <strong>{config?.configured ? "Gemini connected" : "Gemini key needed"}</strong>
-              <p>
-                {config?.configured
-                  ? `Gemini · ${config?.model || "default model"}`
-                  : "Add GEMINI_API_KEY or GOOGLE_API_KEY"}
-              </p>
-            </div>
-          </div>
-
           <div className="chat-history">
             <p className="history-title">Recent Chats</p>
 
@@ -372,44 +360,13 @@ export default function AI({ currentUser }) {
 
         <main className="ai-main">
           <button
-    className="toggle-sidebar-btn"
-    onClick={() => setSidebarOpen(!sidebarOpen)}
->
-    {sidebarOpen ? "☰" : "☰"}
-</button>
-          <div className="ai-header">
-            <div>
-              <h1>RBT AI</h1>
-              <p>
-                {config?.configured
-                  ? "Ask coding, research, planning, or general questions."
-                  : "The UI is ready. Connect Gemini to turn this into a real AI app."}
-              </p>
-            </div>
-
-            <div className="ai-controls">
-              <label className="ai-control">
-                <span>Provider</span>
-                <input value="Gemini" readOnly />
-              </label>
-
-              <label className="ai-control">
-                <span>Model</span>
-                <input
-                  value={selectedModel}
-                  onChange={(event) => setSelectedModel(event.target.value)}
-                  placeholder="Gemini model name"
-                />
-              </label>
-            </div>
-          </div>
-
-          {!config?.configured && (
-            <div className="ai-banner warning">
-              Add `GEMINI_API_KEY` or `GOOGLE_API_KEY` in `aschat-server/.env.local`, then
-              restart the backend.
-            </div>
-          )}
+            className="toggle-sidebar-btn"
+            onClick={() => setSidebarOpen(!sidebarOpen)}
+            aria-label="Toggle sidebar"
+            title="Toggle chats sidebar"
+          >
+            ☰
+          </button>
 
           {serviceWarning && <div className="ai-banner info">{serviceWarning}</div>}
           {error && <div className="ai-banner error">{error}</div>}

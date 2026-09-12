@@ -69,7 +69,7 @@ button {
   width: 40px;
   height: 40px;
   color: white;
-  background: linear-gradient(135deg, #7c3aed, #2563eb);
+  background: linear-gradient(135deg, #3b82f6, #1d4ed8);
   border-radius: 14px;
   font-weight: 700;
   font-size: 14px; 
@@ -179,7 +179,7 @@ button {
   place-items: center;
   color: white;
   font-weight: 900;
-  background: linear-gradient(135deg, #8b5cf6, #2563eb);
+  background: linear-gradient(135deg, #3b82f6, #1d4ed8);
   box-shadow: 0 8px 25px #4c1d9560;
 }
 
@@ -501,7 +501,7 @@ button {
   flex-shrink: 0;
   place-items: center;
   color: white;
-  background: linear-gradient(135deg, #ec4899, #7c3aed);
+  background: linear-gradient(135deg, #3b82f6, #1d4ed8);
   border-radius: 50%;
   font-weight: 800;
 }
@@ -710,7 +710,12 @@ button {
   font-size: 11px;
 }
 
-.messages {
+.chat-main .messages,
+.chat-panel .messages,
+.chat-window .messages,
+.chat-container .messages,
+.chat-shell .messages,
+.chat-area .messages {
   position: relative;
   flex: 1;
   height: auto;
@@ -784,7 +789,7 @@ button {
 }
 
 .message-row.mine .message-bubble {
-  background: linear-gradient(135deg, #5b21b6, #3730a3);
+  background: linear-gradient(135deg, #1d4ed8, #1e40af);
   border-radius: 15px 5px 15px 15px;
 }
 
@@ -1015,7 +1020,7 @@ button {
 .group-admin-panel button {
   padding: 8px 10px;
   color: #f8fafc;
-  background: #4f46e5;
+  background: #2563eb;
   border: 0;
   border-radius: 8px;
 }
@@ -1037,7 +1042,7 @@ button {
 
 .conversation-mode-switch button.active {
   color: #fff;
-  background: #4f46e5;
+  background: #2563eb;
 }
 
 .group-member-list {
@@ -1421,7 +1426,7 @@ button {
 
 .send-button {
   color: white;
-  background: linear-gradient(135deg, #8b5cf6, #2563eb);
+  background: linear-gradient(135deg, #3b82f6, #1d4ed8);
 }
 
 .send-button:disabled {
@@ -1608,7 +1613,7 @@ button {
   height: 120px;
   place-items: center;
   color: white;
-  background: linear-gradient(135deg, #8b5cf6, #2563eb);
+  background: linear-gradient(135deg, #3b82f6, #1d4ed8);
   border: 4px solid #ffffff20;
   border-radius: 50%;
   box-shadow: 0 20px 50px #00000060;
@@ -1852,7 +1857,7 @@ button {
 }
 
 :root[data-theme="light"] .encryption-notice {
-  color: #4338ca;
+  color: #1d4ed8;
   background: rgba(238, 242, 255, 0.9);
   border: 1px solid rgba(199, 210, 254, 0.6);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
@@ -1867,7 +1872,7 @@ button {
 
 :root[data-theme="light"] .message-row.mine .message-bubble {
   color: #fff;
-  background: linear-gradient(135deg, #4f46e5, #4338ca);
+  background: linear-gradient(135deg, #3b82f6, #1d4ed8);
 }
 
 :root[data-theme="light"] .message-action-button,

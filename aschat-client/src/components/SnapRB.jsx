@@ -69,7 +69,8 @@ export default function SnapRB({ onOpenChats, onNavigate, currentUser, onToggleS
       type: "custom_app",
       iconSrc: "/snaprb-logo.png",
       badge: "App",
-      color: "#facc15",
+      color: "linear-gradient(135deg, #facc15 0%, #ca8a04 100%)",
+      glowColor: "rgba(250, 204, 21, 0.45)",
     },
     {
       id: "chats",
@@ -77,7 +78,8 @@ export default function SnapRB({ onOpenChats, onNavigate, currentUser, onToggleS
       action: () => onOpenChats?.(),
       iconEmoji: "💬",
       badge: "Core",
-      color: "#ec4899",
+      color: "linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%)",
+      glowColor: "rgba(59, 130, 246, 0.45)",
     },
     {
       id: "ai",
@@ -85,7 +87,17 @@ export default function SnapRB({ onOpenChats, onNavigate, currentUser, onToggleS
       action: () => onNavigate?.("ai"),
       iconEmoji: "✨",
       badge: "AI",
-      color: "#8b5cf6",
+      color: "linear-gradient(135deg, #8b5cf6 0%, #6366f1 100%)",
+      glowColor: "rgba(139, 92, 246, 0.45)",
+    },
+    {
+      id: "live-sessions",
+      name: "Live Meetings",
+      action: () => onNavigate?.("live-sessions"),
+      iconEmoji: "📹",
+      badge: "Meet",
+      color: "linear-gradient(135deg, #06b6d4 0%, #0284c7 100%)",
+      glowColor: "rgba(6, 182, 212, 0.45)",
     },
     {
       id: "dashboard",
@@ -93,7 +105,17 @@ export default function SnapRB({ onOpenChats, onNavigate, currentUser, onToggleS
       action: () => onNavigate?.("dashboard"),
       iconEmoji: "📊",
       badge: "Stats",
-      color: "#06b6d4",
+      color: "linear-gradient(135deg, #3b82f6 0%, #2563eb 100%)",
+      glowColor: "rgba(37, 99, 235, 0.45)",
+    },
+    {
+      id: "wallet",
+      name: "Wallet",
+      action: () => onNavigate?.("wallet"),
+      iconEmoji: "👛",
+      badge: "Credits",
+      color: "linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%)",
+      glowColor: "rgba(37, 99, 235, 0.45)",
     },
     {
       id: "subscription",
@@ -101,7 +123,53 @@ export default function SnapRB({ onOpenChats, onNavigate, currentUser, onToggleS
       action: () => onNavigate?.("subscription"),
       iconEmoji: "💳",
       badge: "Pro",
-      color: "#10b981",
+      color: "linear-gradient(135deg, #10b981 0%, #059669 100%)",
+      glowColor: "rgba(16, 185, 129, 0.45)",
+    },
+    {
+      id: "refer",
+      name: "Refer",
+      action: () => onNavigate?.("refer"),
+      iconEmoji: "🎁",
+      badge: "Earn",
+      color: "linear-gradient(135deg, #f59e0b 0%, #d97706 100%)",
+      glowColor: "rgba(245, 158, 11, 0.45)",
+    },
+    {
+      id: "videos",
+      name: "Videos",
+      action: () => onNavigate?.("videos"),
+      iconEmoji: "🎥",
+      badge: "Learn",
+      color: "linear-gradient(135deg, #ec4899 0%, #db2777 100%)",
+      glowColor: "rgba(236, 72, 153, 0.45)",
+    },
+    {
+      id: "events",
+      name: "Events",
+      action: () => onNavigate?.("events"),
+      iconEmoji: "📅",
+      badge: "Event",
+      color: "linear-gradient(135deg, #6366f1 0%, #4f46e5 100%)",
+      glowColor: "rgba(99, 102, 241, 0.45)",
+    },
+    {
+      id: "news",
+      name: "News",
+      action: () => onNavigate?.("news"),
+      iconEmoji: "📰",
+      badge: "Feed",
+      color: "linear-gradient(135deg, #14b8a6 0%, #0d9488 100%)",
+      glowColor: "rgba(20, 184, 166, 0.45)",
+    },
+    {
+      id: "tickets",
+      name: "Support",
+      action: () => onNavigate?.("tickets"),
+      iconEmoji: "🎫",
+      badge: "Help",
+      color: "linear-gradient(135deg, #f43f5e 0%, #e11d48 100%)",
+      glowColor: "rgba(244, 63, 94, 0.45)",
     },
   ];
 
@@ -302,9 +370,9 @@ export default function SnapRB({ onOpenChats, onNavigate, currentUser, onToggleS
 
       {/* Main Home Desktop Surface */}
       <main className="home-desktop-surface">
-        {/* App Launcher Dock */}
-        <section className="home-apps-dock" aria-label="Apps Dock">
-          {filteredApps.map((app) => (
+        {/* App Launcher Grid (Mobile / iPadOS Emulator Style) */}
+        <section className="home-apps-dock" aria-label="Apps Grid">
+          {DOCK_APPS.map((app) => (
             <button
               key={app.id}
               type="button"
@@ -315,7 +383,8 @@ export default function SnapRB({ onOpenChats, onNavigate, currentUser, onToggleS
               <div
                 className="home-app-icon-wrapper"
                 style={{
-                  boxShadow: app.id === "snaprb" ? "0 8px 24px rgba(250, 204, 21, 0.45)" : undefined,
+                  background: app.id === "snaprb" ? undefined : app.color,
+                  boxShadow: app.id === "snaprb" ? "0 12px 32px rgba(250, 204, 21, 0.55)" : `0 10px 26px ${app.glowColor || 'rgba(0,0,0,0.4)'}`,
                 }}
               >
                 {app.iconSrc ? (
@@ -328,29 +397,6 @@ export default function SnapRB({ onOpenChats, onNavigate, currentUser, onToggleS
             </button>
           ))}
         </section>
-
-        {/* Cyber Search & Prompt Bar */}
-        <form className="home-search-container" onSubmit={handleSearchSubmit}>
-          <div className="home-search-bar">
-            <span className="home-search-icon">⚡</span>
-            <input
-              type="text"
-              className="home-search-input"
-              placeholder="Ask anything, find apps, chats or jump to..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-            />
-            {searchQuery && (
-              <button
-                type="button"
-                className="home-search-clear-btn"
-                onClick={() => setSearchQuery("")}
-              >
-                ✕
-              </button>
-            )}
-          </div>
-        </form>
       </main>
 
       {/* SnapRB Cyber Studio App Modal (Opens ONLY on user click) */}

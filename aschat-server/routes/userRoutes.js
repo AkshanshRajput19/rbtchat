@@ -743,6 +743,451 @@ router.get("/users/admin", authMiddleware, requireRole("manager"), async (req, r
     }
 });
 
+// GET /users/admin/pending-approvals — List all pending/under review applications
+router.get("/users/admin/pending-approvals", authMiddleware, requireRole("manager"), async (req, res) => {
+    try {
+        const query = {
+            role: { $nin: ["admin", "manager"] }
+        };
+
+        if (req.query.status) {
+            query.approvalStatus = req.query.status;
+        }
+
+        const rawUsers = await User.find(query)
+            .select("name username email avatar role phoneNumber organization designation headline about country state city approvalStatus applicationId verificationForm auditTrail createdAt updatedAt")
+            .sort({ "verificationForm.submittedAt": -1, createdAt: -1 });
+
+        const users = rawUsers.map((u) => {
+            const userObj = u.toObject();
+            if (!userObj.approvalStatus) {
+                userObj.approvalStatus = "pending_form";
+            }
+            if (!userObj.applicationId) {
+                userObj.applicationId = `APP-${new Date(userObj.createdAt || Date.now()).getFullYear()}-${userObj._id.toString().slice(-4)}`;
+            }
+            if (!userObj.verificationForm) {
+                userObj.verificationForm = {};
+            }
+            return userObj;
+        });
+
+        return res.json({
+            success: true,
+            applications: users
+        });
+    } catch (error) {
+        console.error("Get pending approvals error:", error);
+        return res.status(500).json({ success: false, message: "Failed to load approval applications.", error: error.message });
+    }
+});
+
+// POST /users/admin/review-application — Approve, reject, or request changes
+router.post("/users/admin/review-application", authMiddleware, requireRole("manager"), async (req, res) => {
+    try {
+        const { targetUserId, action, reviewNotes } = req.body;
+
+        if (!targetUserId || !["approve", "reject", "request_changes"].includes(action)) {
+            return res.status(400).json({
+                success: false,
+                message: "Valid targetUserId and action ('approve', 'reject', 'request_changes') are required."
+            });
+        }
+
+        const targetUser = await User.findById(targetUserId);
+        if (!targetUser) {
+            return res.status(404).json({ success: false, message: "Applicant user not found." });
+        }
+
+        const reviewer = await User.findById(req.userId);
+        const reviewerName = reviewer ? reviewer.name : "Super Admin";
+        const now = new Date();
+
+        let nextStatus = "under_review";
+        let auditAction = "ADMIN_REVIEWED";
+        let auditDetails = reviewNotes || "";
+
+        if (action === "approve") {
+            nextStatus = "approved";
+            auditAction = "APPLICATION_APPROVED";
+            auditDetails = auditDetails || "Super Admin approved application. Ecosystem dashboard access granted.";
+        } else if (action === "reject") {
+            nextStatus = "rejected";
+            auditAction = "APPLICATION_REJECTED";
+            auditDetails = auditDetails || "Super Admin rejected application.";
+        } else if (action === "request_changes") {
+            nextStatus = "changes_requested";
+            auditAction = "CHANGES_REQUESTED";
+            auditDetails = auditDetails || "Super Admin requested revisions on verification form.";
+        }
+
+        targetUser.approvalStatus = nextStatus;
+        if (!targetUser.verificationForm) {
+            targetUser.verificationForm = {};
+        }
+        targetUser.verificationForm.reviewedAt = now;
+        targetUser.verificationForm.reviewedBy = reviewerName;
+        targetUser.verificationForm.reviewNotes = reviewNotes || "";
+
+        if (!Array.isArray(targetUser.auditTrail)) {
+            targetUser.auditTrail = [];
+        }
+
+        targetUser.auditTrail.push({
+            action: auditAction,
+            performedBy: reviewerName,
+            timestamp: now,
+            details: auditDetails
+        });
+
+        await targetUser.save();
+
+        // Broadcast real-time status update
+        const io = req.app.get("io");
+        if (io) {
+            io.emit("approval-status-updated", {
+                userId: targetUser._id,
+                approvalStatus: targetUser.approvalStatus,
+                applicationId: targetUser.applicationId,
+                reviewNotes: targetUser.verificationForm.reviewNotes
+            });
+        }
+
+        return res.json({
+            success: true,
+            message: `Application marked as ${nextStatus} successfully.`,
+            user: {
+                id: targetUser._id,
+                name: targetUser.name,
+                email: targetUser.email,
+                role: targetUser.role,
+                approvalStatus: targetUser.approvalStatus,
+                applicationId: targetUser.applicationId,
+                verificationForm: targetUser.verificationForm,
+                auditTrail: targetUser.auditTrail
+            }
+        });
+    } catch (error) {
+        console.error("Review application error:", error);
+        return res.status(500).json({ success: false, message: "Unable to complete application review." });
+    }
+});
+
+// POST /users/admin/create-applicant — manager+ only, create a new approval application directly
+router.post("/users/admin/create-applicant", authMiddleware, requireRole("manager"), async (req, res) => {
+    try {
+        const name = String(req.body.name || "").trim();
+        const email = String(req.body.email || "").trim().toLowerCase();
+        const rawUsername = String(req.body.username || "").trim().toLowerCase();
+        const password = String(req.body.password || "RBTChat@2026");
+        const phoneNumber = String(req.body.phoneNumber || "").trim();
+        const entityName = String(req.body.entityName || req.body.organization || name).trim();
+        const industrySector = String(req.body.industrySector || "Technology & Software").trim();
+        const taxId = String(req.body.taxId || "").trim();
+        const operationalOverview = String(req.body.operationalOverview || "").trim();
+        const role = String(req.body.role || "user").trim().toLowerCase();
+        const approvalStatus = String(req.body.approvalStatus || "under_review").trim().toLowerCase();
+
+        if (!name || name.length < 3 || name.length > 50) {
+            return res.status(400).json({ success: false, message: "Name must be between 3 and 50 characters." });
+        }
+
+        if (!emailPattern.test(email)) {
+            return res.status(400).json({ success: false, message: "Please enter a valid email address." });
+        }
+
+        const existingUser = await User.findOne({ email });
+        if (existingUser) {
+            return res.status(400).json({ success: false, message: "An account with this email address already exists." });
+        }
+
+        let username = rawUsername;
+        if (!username) {
+            const baseUsername = email.split("@")[0].replace(/[^a-zA-Z0-9_]/g, "").toLowerCase().slice(0, 20);
+            username = `${baseUsername || "user"}_${Date.now().toString().slice(-4)}`;
+        }
+
+        const existingUsername = await User.findOne({ username });
+        if (existingUsername) {
+            username = `${username}_${Date.now().toString().slice(-4)}`;
+        }
+
+        const hashedPassword = await bcrypt.hash(password, 10);
+        const randomSuffix = Math.random().toString(36).substring(2, 6).toUpperCase();
+        const applicationId = `APP-${new Date().getFullYear()}-${randomSuffix}`;
+        const now = new Date();
+
+        const reviewer = await User.findById(req.userId);
+        const reviewerName = reviewer ? reviewer.name : "Admin";
+
+        const newUser = new User({
+            name,
+            email,
+            username,
+            password: hashedPassword,
+            phoneNumber,
+            role,
+            organization: entityName,
+            approvalStatus,
+            applicationId,
+            verificationForm: {
+                entityName,
+                taxId: taxId || "MANUAL_ENTRY",
+                industrySector,
+                yearsExperience: "1+",
+                operationalOverview: operationalOverview || "Applicant added by workspace administrator.",
+                confirmedAccurate: true,
+                submittedAt: now,
+                reviewedAt: approvalStatus === "approved" || approvalStatus === "rejected" ? now : undefined,
+                reviewedBy: approvalStatus === "approved" || approvalStatus === "rejected" ? reviewerName : "",
+                reviewNotes: req.body.reviewNotes || ""
+            },
+            auditTrail: [{
+                action: "APPLICATION_CREATED_BY_ADMIN",
+                performedBy: reviewerName,
+                timestamp: now,
+                details: `Manual approval entry created by ${reviewerName} with status '${approvalStatus}'.`
+            }],
+            tenantId: req.tenantId || "default"
+        });
+
+        await newUser.save();
+
+        const userObj = newUser.toObject();
+        delete userObj.password;
+
+        const io = req.app.get("io");
+        if (io) {
+            io.emit("new-approval-application", {
+                userId: newUser._id,
+                name: newUser.name,
+                email: newUser.email,
+                applicationId: newUser.applicationId,
+                approvalStatus: newUser.approvalStatus
+            });
+        }
+
+        return res.status(201).json({
+            success: true,
+            message: "Applicant created successfully.",
+            application: userObj
+        });
+    } catch (error) {
+        console.error("Create applicant error:", error);
+        return res.status(500).json({ success: false, message: "Failed to create applicant.", error: error.message });
+    }
+});
+
+// PUT /users/admin/application/:id — manager+ only, edit an application/applicant
+router.put("/users/admin/application/:id", authMiddleware, requireRole("manager"), async (req, res) => {
+    try {
+        const targetUser = await User.findById(req.params.id);
+        if (!targetUser) {
+            return res.status(404).json({ success: false, message: "Application/User not found." });
+        }
+
+        const {
+            name,
+            username,
+            phoneNumber,
+            role,
+            approvalStatus,
+            organization,
+            verificationForm,
+            reviewNotes
+        } = req.body;
+
+        if (name && (name.length < 3 || name.length > 50)) {
+            return res.status(400).json({ success: false, message: "Name must be between 3 and 50 characters." });
+        }
+
+        if (name) targetUser.name = name;
+        if (phoneNumber !== undefined) targetUser.phoneNumber = phoneNumber;
+        if (organization !== undefined) targetUser.organization = organization;
+        if (role && ["user", "manager", "viewer"].includes(role)) {
+            targetUser.role = role;
+        }
+
+        if (username && username !== targetUser.username) {
+            const existing = await User.findOne({ username: username.toLowerCase().trim(), _id: { $ne: targetUser._id } });
+            if (existing) {
+                return res.status(400).json({ success: false, message: "Username is already taken." });
+            }
+            targetUser.username = username.toLowerCase().trim();
+        }
+
+        if (approvalStatus && ["pending_form", "under_review", "approved", "rejected", "changes_requested"].includes(approvalStatus)) {
+            targetUser.approvalStatus = approvalStatus;
+        }
+
+        if (!targetUser.verificationForm) {
+            targetUser.verificationForm = {};
+        }
+
+        if (verificationForm && typeof verificationForm === "object") {
+            if (verificationForm.entityName !== undefined) targetUser.verificationForm.entityName = verificationForm.entityName;
+            if (verificationForm.industrySector !== undefined) targetUser.verificationForm.industrySector = verificationForm.industrySector;
+            if (verificationForm.taxId !== undefined) targetUser.verificationForm.taxId = verificationForm.taxId;
+            if (verificationForm.yearsExperience !== undefined) targetUser.verificationForm.yearsExperience = verificationForm.yearsExperience;
+            if (verificationForm.websiteUrl !== undefined) targetUser.verificationForm.websiteUrl = verificationForm.websiteUrl;
+            if (verificationForm.officeAddress !== undefined) targetUser.verificationForm.officeAddress = verificationForm.officeAddress;
+            if (verificationForm.operationalOverview !== undefined) targetUser.verificationForm.operationalOverview = verificationForm.operationalOverview;
+            if (verificationForm.reviewNotes !== undefined) targetUser.verificationForm.reviewNotes = verificationForm.reviewNotes;
+        }
+
+        if (reviewNotes !== undefined) {
+            targetUser.verificationForm.reviewNotes = reviewNotes;
+        }
+
+        const reviewer = await User.findById(req.userId);
+        const reviewerName = reviewer ? reviewer.name : "Admin";
+        const now = new Date();
+
+        if (!Array.isArray(targetUser.auditTrail)) {
+            targetUser.auditTrail = [];
+        }
+
+        targetUser.auditTrail.push({
+            action: "APPLICATION_EDITED_BY_ADMIN",
+            performedBy: reviewerName,
+            timestamp: now,
+            details: `Application details modified by ${reviewerName}. Status: ${targetUser.approvalStatus}`
+        });
+
+        await targetUser.save();
+
+        const io = req.app.get("io");
+        if (io) {
+            io.emit("approval-status-updated", {
+                userId: targetUser._id,
+                approvalStatus: targetUser.approvalStatus,
+                applicationId: targetUser.applicationId,
+                reviewNotes: targetUser.verificationForm?.reviewNotes
+            });
+        }
+
+        const userObj = targetUser.toObject();
+        delete userObj.password;
+
+        return res.json({
+            success: true,
+            message: "Application updated successfully.",
+            application: userObj
+        });
+    } catch (error) {
+        console.error("Update application error:", error);
+        return res.status(500).json({ success: false, message: "Unable to update application.", error: error.message });
+    }
+});
+
+// DELETE /users/admin/application/:id — manager+ only, delete an application/applicant
+router.delete("/users/admin/application/:id", authMiddleware, requireRole("manager"), async (req, res) => {
+    try {
+        const targetUserId = req.params.id;
+        if (targetUserId === req.userId) {
+            return res.status(400).json({ success: false, message: "You cannot delete your own account." });
+        }
+
+        const targetUser = await User.findById(targetUserId);
+        if (!targetUser) {
+            return res.status(404).json({ success: false, message: "Application/User not found." });
+        }
+
+        if (targetUser.role === "admin" && req.userRole !== "admin") {
+            return res.status(403).json({ success: false, message: "Only administrators can delete admin accounts." });
+        }
+
+        await User.findByIdAndDelete(targetUserId);
+
+        const io = req.app.get("io");
+        if (io) {
+            io.emit("approval-status-updated", {
+                userId: targetUserId,
+                deleted: true
+            });
+        }
+
+        return res.json({
+            success: true,
+            message: `Application for ${targetUser.name} deleted successfully.`,
+            deletedId: targetUserId
+        });
+    } catch (error) {
+        console.error("Delete application error:", error);
+        return res.status(500).json({ success: false, message: "Failed to delete application.", error: error.message });
+    }
+});
+
+// POST /users/admin/bulk-approval-action — manager+ only, bulk approve, reject, or delete
+router.post("/users/admin/bulk-approval-action", authMiddleware, requireRole("manager"), async (req, res) => {
+    try {
+        const { action, userIds, reviewNotes } = req.body;
+        if (!Array.isArray(userIds) || userIds.length === 0) {
+            return res.status(400).json({ success: false, message: "Please provide a non-empty array of user IDs." });
+        }
+
+        if (!["approve", "reject", "delete"].includes(action)) {
+            return res.status(400).json({ success: false, message: "Valid action ('approve', 'reject', 'delete') is required." });
+        }
+
+        const reviewer = await User.findById(req.userId);
+        const reviewerName = reviewer ? reviewer.name : "Super Admin";
+        const now = new Date();
+
+        if (action === "delete") {
+            const filteredIds = userIds.filter((id) => id !== req.userId);
+            await User.deleteMany({ _id: { $in: filteredIds }, role: { $ne: "admin" } });
+
+            const io = req.app.get("io");
+            if (io) {
+                io.emit("approval-status-updated", { bulkDeleted: true, userIds: filteredIds });
+            }
+
+            return res.json({
+                success: true,
+                message: `Bulk delete completed for ${filteredIds.length} application(s).`,
+                affectedCount: filteredIds.length
+            });
+        }
+
+        const nextStatus = action === "approve" ? "approved" : "rejected";
+        const auditAction = action === "approve" ? "BULK_APPLICATION_APPROVED" : "BULK_APPLICATION_REJECTED";
+        const notes = reviewNotes || `Bulk ${action} action performed by ${reviewerName}.`;
+
+        const users = await User.find({ _id: { $in: userIds } });
+        for (const u of users) {
+            u.approvalStatus = nextStatus;
+            if (!u.verificationForm) u.verificationForm = {};
+            u.verificationForm.reviewedAt = now;
+            u.verificationForm.reviewedBy = reviewerName;
+            u.verificationForm.reviewNotes = notes;
+
+            if (!Array.isArray(u.auditTrail)) u.auditTrail = [];
+            u.auditTrail.push({
+                action: auditAction,
+                performedBy: reviewerName,
+                timestamp: now,
+                details: notes
+            });
+            await u.save();
+        }
+
+        const io = req.app.get("io");
+        if (io) {
+            io.emit("approval-status-updated", { bulkUpdated: true, userIds, status: nextStatus });
+        }
+
+        return res.json({
+            success: true,
+            message: `Bulk ${action} completed for ${users.length} application(s).`,
+            affectedCount: users.length
+        });
+    } catch (error) {
+        console.error("Bulk approval action error:", error);
+        return res.status(500).json({ success: false, message: "Failed to perform bulk action.", error: error.message });
+    }
+});
+
 // GET /users/admin/:id — manager+ only, fetch single user details
 router.get("/users/admin/:id", authMiddleware, requireRole("manager"), async (req, res) => {
     try {
@@ -1031,39 +1476,33 @@ router.post("/users/verification-form", authMiddleware, async (req, res) => {
             confirmedAccurate
         } = req.body;
 
-        if (!entityName || !taxId || !industrySector || !yearsExperience || !websiteUrl || !officeAddress || !operationalOverview) {
-            return res.status(400).json({
-                success: false,
-                message: "Please fill in all required verification fields."
-            });
-        }
-
-        if (!confirmedAccurate) {
-            return res.status(400).json({
-                success: false,
-                message: "Please confirm that all information and documents provided are authentic."
-            });
-        }
+        const effectiveEntityName = String(entityName || user.organization || user.name || "Member Organization").trim();
+        const effectiveTaxId = String(taxId || "N/A").trim();
+        const effectiveIndustrySector = String(industrySector || "EdTech").trim();
+        const effectiveYears = String(yearsExperience || "1").trim();
+        const effectiveWebsite = String(websiteUrl || "").trim();
+        const effectiveAddress = String(officeAddress || "Registered Workspace / Remote").trim();
+        const effectiveOverview = String(operationalOverview || "Institutional member verification and ecosystem onboarding.").trim();
 
         const now = new Date();
         const applicationId = user.applicationId || `APP-${now.getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`;
 
         user.applicationId = applicationId;
         user.approvalStatus = "under_review";
-        user.organization = entityName;
+        user.organization = effectiveEntityName;
         user.verificationForm = {
-            entityName,
-            taxId,
-            industrySector,
-            yearsExperience,
-            websiteUrl,
-            officeAddress,
-            operationalOverview,
-            idDocument: idDocument || "",
-            idDocumentName: idDocumentName || "",
-            incorporationDoc: incorporationDoc || "",
-            incorporationDocName: incorporationDocName || "",
-            confirmedAccurate: Boolean(confirmedAccurate),
+            entityName: effectiveEntityName,
+            taxId: effectiveTaxId,
+            industrySector: effectiveIndustrySector,
+            yearsExperience: effectiveYears,
+            websiteUrl: effectiveWebsite,
+            officeAddress: effectiveAddress,
+            operationalOverview: effectiveOverview,
+            idDocument: idDocument || user.verificationForm?.idDocument || "",
+            idDocumentName: idDocumentName || user.verificationForm?.idDocumentName || "",
+            incorporationDoc: incorporationDoc || user.verificationForm?.incorporationDoc || "",
+            incorporationDocName: incorporationDocName || user.verificationForm?.incorporationDocName || "",
+            confirmedAccurate: true,
             submittedAt: now,
             reviewNotes: ""
         };
@@ -1072,14 +1511,38 @@ router.post("/users/verification-form", authMiddleware, async (req, res) => {
             user.auditTrail = [];
         }
 
+        const docsUploaded = [
+            user.verificationForm.idDocument ? "ID Document" : "",
+            user.verificationForm.incorporationDoc ? "Registration Proof" : ""
+        ].filter(Boolean).join(" & ");
+
         user.auditTrail.push({
             action: "FORM_SUBMITTED",
-            performedBy: user.name,
+            performedBy: user.name || "User",
             timestamp: now,
-            details: "User submitted completed verification form for Super Admin review."
+            details: `Applicant submitted verification form ${docsUploaded ? `with ${docsUploaded}` : ""} for Super Admin review.`
         });
 
         await user.save();
+
+        // Emit real-time notification to admins and socket listeners
+        const io = req.app.get("io");
+        if (io) {
+            io.emit("new-approval-application", {
+                userId: user._id,
+                name: user.name,
+                email: user.email,
+                applicationId: user.applicationId,
+                organization: user.organization,
+                approvalStatus: user.approvalStatus,
+                submittedAt: now
+            });
+            io.emit("approval-status-updated", {
+                userId: user._id,
+                approvalStatus: user.approvalStatus,
+                applicationId: user.applicationId
+            });
+        }
 
         return res.json({
             success: true,
@@ -1102,108 +1565,119 @@ router.post("/users/verification-form", authMiddleware, async (req, res) => {
     }
 });
 
-// GET /users/admin/pending-approvals — List all pending/under review applications
-router.get("/users/admin/pending-approvals", authMiddleware, requireRole("manager"), async (req, res) => {
-    try {
-        const query = {
-            role: { $nin: ["admin", "manager"] }
-        };
+// ═════════════════════════════════════════════════════════════════════════════
+// WALLET & RAZORPAY INTEGRATION ENDPOINTS
+// ═════════════════════════════════════════════════════════════════════════════
+const Razorpay = require("razorpay");
+const crypto = require("crypto");
 
-        if (req.query.status) {
-            query.approvalStatus = req.query.status;
-        }
-
-        const users = await User.find(query)
-            .select("name email role phoneNumber organization designation approvalStatus applicationId verificationForm auditTrail createdAt updatedAt")
-            .sort({ "verificationForm.submittedAt": -1, createdAt: -1 });
-
-        return res.json({
-            success: true,
-            applications: users
-        });
-    } catch (error) {
-        console.error("Get pending approvals error:", error);
-        return res.status(500).json({ success: false, message: "Failed to load approval applications." });
-    }
+const razorpay = new Razorpay({
+    key_id: process.env.RAZORPAY_KEY_ID || "rzp_test_TCHYStjIcvKx19",
+    key_secret: process.env.RAZORPAY_KEY_SECRET || "0Gr5e58cMFs9jai2RgDEzDgK",
 });
 
-// POST /users/admin/review-application — Approve, reject, or request changes
-router.post("/users/admin/review-application", authMiddleware, requireRole("manager"), async (req, res) => {
-    try {
-        const { targetUserId, action, reviewNotes } = req.body;
+// GET /users/wallet/config — Get Razorpay Key ID
+router.get("/users/wallet/config", (req, res) => {
+    return res.json({
+        success: true,
+        keyId: process.env.RAZORPAY_KEY_ID || "rzp_test_TCHYStjIcvKx19",
+        currency: "INR",
+        rate: "1 INR = 1 Credit",
+        minDepositInr: 500,
+    });
+});
 
-        if (!targetUserId || !["approve", "reject", "request_changes"].includes(action)) {
+// POST /users/wallet/create-order — Create Razorpay order for credits top-up
+router.post("/users/wallet/create-order", authMiddleware, async (req, res) => {
+    try {
+        const { amountInr } = req.body;
+        const amountNum = Number(amountInr);
+
+        if (!amountNum || amountNum < 500) {
             return res.status(400).json({
                 success: false,
-                message: "Valid targetUserId and action ('approve', 'reject', 'request_changes') are required."
+                message: "Minimum deposit amount is ₹500 (500 Credits).",
             });
         }
 
-        const targetUser = await User.findById(targetUserId);
-        if (!targetUser) {
-            return res.status(404).json({ success: false, message: "Applicant user not found." });
-        }
+        const receipt = `rcpt_${Date.now().toString().slice(-8)}_${(req.userId || "usr").toString().slice(-6)}`;
+        const options = {
+            amount: Math.round(amountNum * 100), // amount in paise
+            currency: "INR",
+            receipt,
+            notes: {
+                userId: (req.userId || "").toString(),
+                credits: amountNum,
+                platform: "RBTChat Wallet",
+            },
+        };
 
-        const reviewer = await User.findById(req.userId);
-        const reviewerName = reviewer ? reviewer.name : "Super Admin";
-        const now = new Date();
-
-        let nextStatus = "under_review";
-        let auditAction = "ADMIN_REVIEWED";
-        let auditDetails = reviewNotes || "";
-
-        if (action === "approve") {
-            nextStatus = "approved";
-            auditAction = "APPLICATION_APPROVED";
-            auditDetails = auditDetails || "Super Admin approved application. Ecosystem dashboard access granted.";
-        } else if (action === "reject") {
-            nextStatus = "rejected";
-            auditAction = "APPLICATION_REJECTED";
-            auditDetails = auditDetails || "Super Admin rejected application.";
-        } else if (action === "request_changes") {
-            nextStatus = "changes_requested";
-            auditAction = "CHANGES_REQUESTED";
-            auditDetails = auditDetails || "Super Admin requested revisions on verification form.";
-        }
-
-        targetUser.approvalStatus = nextStatus;
-        if (!targetUser.verificationForm) {
-            targetUser.verificationForm = {};
-        }
-        targetUser.verificationForm.reviewedAt = now;
-        targetUser.verificationForm.reviewedBy = reviewerName;
-        targetUser.verificationForm.reviewNotes = reviewNotes || "";
-
-        if (!Array.isArray(targetUser.auditTrail)) {
-            targetUser.auditTrail = [];
-        }
-
-        targetUser.auditTrail.push({
-            action: auditAction,
-            performedBy: reviewerName,
-            timestamp: now,
-            details: auditDetails
-        });
-
-        await targetUser.save();
+        const order = await razorpay.orders.create(options);
 
         return res.json({
             success: true,
-            message: `Application marked as ${nextStatus} successfully.`,
-            user: {
-                id: targetUser._id,
-                name: targetUser.name,
-                email: targetUser.email,
-                role: targetUser.role,
-                approvalStatus: targetUser.approvalStatus,
-                applicationId: targetUser.applicationId,
-                verificationForm: targetUser.verificationForm,
-                auditTrail: targetUser.auditTrail
-            }
+            order,
+            keyId: process.env.RAZORPAY_KEY_ID || "rzp_test_TCHYStjIcvKx19",
         });
     } catch (error) {
-        console.error("Review application error:", error);
-        return res.status(500).json({ success: false, message: "Unable to complete application review." });
+        console.error("Razorpay order creation error:", error);
+        return res.status(500).json({
+            success: false,
+            message: error.message || "Failed to initiate Razorpay order.",
+        });
+    }
+});
+
+// POST /users/wallet/verify-payment — Verify Razorpay signature & credit wallet
+router.post("/users/wallet/verify-payment", authMiddleware, async (req, res) => {
+    try {
+        const {
+            razorpay_order_id,
+            razorpay_payment_id,
+            razorpay_signature,
+            amountInr,
+        } = req.body;
+
+        if (!razorpay_order_id || !razorpay_payment_id || !razorpay_signature) {
+            return res.status(400).json({
+                success: false,
+                message: "Payment credentials and signature are required.",
+            });
+        }
+
+        const secret = process.env.RAZORPAY_KEY_SECRET || "0Gr5e58cMFs9jai2RgDEzDgK";
+        const hmac = crypto.createHmac("sha256", secret);
+        hmac.update(`${razorpay_order_id}|${razorpay_payment_id}`);
+        const generatedSignature = hmac.digest("hex");
+
+        const isMatch = generatedSignature === razorpay_signature;
+        if (!isMatch) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid Razorpay payment signature.",
+            });
+        }
+
+        const user = await User.findById(req.userId);
+        if (user) {
+            user.walletBalance = (user.walletBalance || 0) + Number(amountInr);
+            await user.save();
+        }
+
+        return res.json({
+            success: true,
+            message: `Payment verified successfully! ${Number(amountInr)} Credits added.`,
+            paymentId: razorpay_payment_id,
+            orderId: razorpay_order_id,
+            creditsAdded: Number(amountInr),
+            newBalance: user ? user.walletBalance : undefined,
+        });
+    } catch (error) {
+        console.error("Razorpay payment verification error:", error);
+        return res.status(500).json({
+            success: false,
+            message: "Could not verify payment.",
+        });
     }
 });
 

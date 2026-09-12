@@ -48,19 +48,19 @@
   gap: 8px;
   padding: 10px 18px;
   border-radius: 12px;
-  background: linear-gradient(135deg, #7c3aed, #4f46e5);
+  background: linear-gradient(135deg, #1d4ed8, #4f46e5);
   color: #ffffff;
   font-size: 14px;
   font-weight: 700;
   border: none;
   cursor: pointer;
-  box-shadow: 0 4px 16px rgba(124, 58, 237, 0.35);
+  box-shadow: 0 4px 16px rgba(29, 78, 216, 0.35);
   transition: transform 150ms ease, box-shadow 150ms ease;
 }
 
 .btn-add-user:hover {
   transform: translateY(-2px);
-  box-shadow: 0 6px 22px rgba(124, 58, 237, 0.5);
+  box-shadow: 0 6px 22px rgba(29, 78, 216, 0.5);
 }
 
 .btn-add-user svg {
@@ -96,8 +96,8 @@
 }
 
 .role-filter-pill.active {
-  background: rgba(124, 58, 237, 0.16);
-  border-color: #8b5cf6;
+  background: rgba(29, 78, 216, 0.16);
+  border-color: #3b82f6;
   color: #a78bfa;
 }
 
@@ -229,7 +229,7 @@
   width: 48px;
   height: 48px;
   border-radius: 14px;
-  background: linear-gradient(135deg, #6366f1, #a855f7);
+  background: linear-gradient(135deg, #2563eb, #2563eb);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -308,9 +308,9 @@
 }
 
 .role-badge.admin {
-  background: rgba(168, 85, 247, 0.18);
-  color: #c084fc;
-  border: 1px solid rgba(168, 85, 247, 0.35);
+  background: rgba(37, 99, 235, 0.18);
+  color: #93c5fd;
+  border: 1px solid rgba(37, 99, 235, 0.35);
 }
 
 .role-badge.manager {
@@ -501,7 +501,7 @@
 
 .form-field input:focus,
 .form-field select:focus {
-  border-color: #8b5cf6;
+  border-color: #3b82f6;
   box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.15);
 }
 
@@ -540,18 +540,18 @@
   gap: 8px;
   padding: 10px 20px;
   border-radius: 12px;
-  background: linear-gradient(135deg, #7c3aed, #4f46e5);
+  background: linear-gradient(135deg, #1d4ed8, #4f46e5);
   color: #ffffff;
   font-size: 14px;
   font-weight: 700;
   border: none;
   cursor: pointer;
-  box-shadow: 0 4px 14px rgba(124, 58, 237, 0.35);
+  box-shadow: 0 4px 14px rgba(29, 78, 216, 0.35);
   transition: all 150ms ease;
 }
 
 .btn-primary:hover:not(:disabled) {
-  box-shadow: 0 6px 20px rgba(124, 58, 237, 0.5);
+  box-shadow: 0 6px 20px rgba(29, 78, 216, 0.5);
   transform: translateY(-1px);
 }
 
@@ -620,8 +620,8 @@
   gap: 10px;
   padding: 12px 20px;
   border-radius: 14px;
-  background: #1e1b4b;
-  border: 1px solid #ec4899;
+  background: #0f172a;
+  border: 1px solid #3b82f6;
   color: #ffffff;
   font-size: 14px;
   font-weight: 600;
@@ -657,9 +657,9 @@
 }
 
 .user-approval-pill.under_review {
-  background: rgba(236, 72, 153, 0.15);
-  border: 1px solid rgba(236, 72, 153, 0.35);
-  color: #f472b6;
+  background: rgba(59, 130, 246, 0.15);
+  border: 1px solid rgba(59, 130, 246, 0.35);
+  color: #60a5fa;
 }
 
 .user-approval-pill.approved {
@@ -687,26 +687,51 @@
 }
 
 .approval-filter-pill .highlight {
-  background: #ec4899 !important;
+  background: #3b82f6 !important;
   color: #ffffff !important;
 }
 
-.btn-action-review {
-  background: rgba(236, 72, 153, 0.12) !important;
-  border: 1px solid rgba(236, 72, 153, 0.3) !important;
-  color: #f472b6 !important;
-  padding: 5px 12px !important;
-  border-radius: 8px !important;
+.btn-card-action.btn-action-review {
+  width: auto !important;
+  min-width: 0 !important;
+  height: 32px !important;
+  padding: 0 10px !important;
   display: inline-flex !important;
   align-items: center !important;
-  gap: 6px !important;
-  font-size: 12px !important;
+  justify-content: center !important;
+  gap: 5px !important;
+  font-size: 11.5px !important;
   font-weight: 700 !important;
+  letter-spacing: 0.01em !important;
+  white-space: nowrap !important;
+  border-radius: 8px !important;
+  background: rgba(59, 130, 246, 0.14) !important;
+  border: 1px solid rgba(59, 130, 246, 0.35) !important;
+  color: #60a5fa !important;
+  line-height: 1 !important;
+  box-sizing: border-box !important;
+  flex-shrink: 0 !important;
+  transition: all 140ms ease !important;
 }
 
-.btn-action-review:hover {
-  background: rgba(236, 72, 153, 0.25) !important;
+.btn-card-action.btn-action-review svg {
+  width: 13.5px !important;
+  height: 13.5px !important;
+  flex-shrink: 0 !important;
+  stroke-width: 2.2 !important;
+}
+
+.btn-card-action.btn-action-review span {
+  display: inline-block !important;
+  white-space: nowrap !important;
+  line-height: 1 !important;
+}
+
+.btn-card-action.btn-action-review:hover {
+  background: rgba(59, 130, 246, 0.28) !important;
+  border-color: #3b82f6 !important;
   color: #ffffff !important;
+  box-shadow: 0 0 12px rgba(59, 130, 246, 0.4) !important;
 }
 
 /* ─── Review Drawer ───────────────────────────────────────────────────────── */
@@ -773,7 +798,7 @@
   font-weight: 700;
   background: rgba(255, 255, 255, 0.08);
   border: 1px solid rgba(255, 255, 255, 0.15);
-  color: #f472b6;
+  color: #60a5fa;
   padding: 2px 8px;
   border-radius: 6px;
 }
@@ -781,7 +806,7 @@
 :root[data-theme="light"] .review-app-id {
   background: #f1f5f9;
   border-color: #cbd5e1;
-  color: #db2777;
+  color: #1d4ed8;
 }
 
 .review-drawer-subtrack {
@@ -855,7 +880,7 @@
   width: 40px;
   height: 40px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #ec4899, #a855f7);
+  background: linear-gradient(135deg, #3b82f6, #2563eb);
   display: grid;
   place-items: center;
   font-weight: 800;
@@ -999,12 +1024,12 @@
 }
 
 .review-link {
-  color: #f472b6;
+  color: #60a5fa;
   text-decoration: underline;
 }
 
 :root[data-theme="light"] .review-link {
-  color: #db2777;
+  color: #1d4ed8;
 }
 
 /* Uploaded Docs Section */
@@ -1068,9 +1093,9 @@
 }
 
 .review-doc-btn {
-  background: rgba(236, 72, 153, 0.15);
-  border: 1px solid rgba(236, 72, 153, 0.35);
-  color: #f472b6;
+  background: rgba(59, 130, 246, 0.15);
+  border: 1px solid rgba(59, 130, 246, 0.35);
+  color: #60a5fa;
   padding: 5px 12px;
   border-radius: 8px;
   font-size: 12px;
@@ -1081,12 +1106,12 @@
 }
 
 .review-doc-btn:hover {
-  background: rgba(236, 72, 153, 0.25);
+  background: rgba(59, 130, 246, 0.25);
   color: #ffffff;
 }
 
 :root[data-theme="light"] .review-doc-btn {
-  color: #db2777;
+  color: #1d4ed8;
 }
 
 .review-doc-missing {
@@ -1112,7 +1137,7 @@
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #ec4899;
+  background: #3b82f6;
   margin-top: 5px;
   flex: 0 0 8px;
 }
@@ -1133,11 +1158,11 @@
 .review-audit-action {
   font-size: 12px;
   font-family: monospace;
-  color: #f472b6;
+  color: #60a5fa;
 }
 
 :root[data-theme="light"] .review-audit-action {
-  color: #db2777;
+  color: #1d4ed8;
 }
 
 .review-audit-by {
@@ -1197,8 +1222,8 @@
 }
 
 .review-notes-textarea:focus {
-  border-color: #ec4899;
-  box-shadow: 0 0 0 3px rgba(236, 72, 153, 0.2);
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.2);
 }
 
 /* Drawer Footer */
@@ -1259,7 +1284,7 @@
 }
 
 .btn-review-approve {
-  background: linear-gradient(135deg, #ec4899 0%, #a855f7 50%, #7c3aed 100%);
+  background: linear-gradient(135deg, #3b82f6 0%, #2563eb 50%, #1d4ed8 100%);
   color: #ffffff;
   border: none;
   padding: 11px 26px;
@@ -1267,12 +1292,12 @@
   font-size: 13.5px;
   font-weight: 800;
   cursor: pointer;
-  box-shadow: 0 4px 16px rgba(236, 72, 153, 0.4);
+  box-shadow: 0 4px 16px rgba(59, 130, 246, 0.4);
   transition: all 160ms ease;
   font-family: inherit;
 }
 
 .btn-review-approve:hover:not(:disabled) {
   transform: translateY(-1px);
-  box-shadow: 0 6px 22px rgba(236, 72, 153, 0.55);
+  box-shadow: 0 6px 22px rgba(59, 130, 246, 0.55);
 }
